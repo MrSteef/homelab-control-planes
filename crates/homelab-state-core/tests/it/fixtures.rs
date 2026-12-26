@@ -93,7 +93,10 @@ fn documented_examples_parse() {
     let [system, access, settings, apps, projects] = examples[..] else {
         panic!("expected five examples, found {}", examples.len());
     };
-    parse_file::<SystemFile>(StateFile::System, system).unwrap();
+    // The system example is complete, so it must also be valid as printed.
+    let mut state = fixture_state();
+    state.system = parse_file::<SystemFile>(StateFile::System, system).unwrap();
+    state.validate().unwrap();
     parse_file::<AccessFile>(StateFile::Access, access).unwrap();
     parse_file::<SettingsFile>(StateFile::Settings, settings).unwrap();
     parse_file::<AppsFile>(StateFile::Apps, apps).unwrap();

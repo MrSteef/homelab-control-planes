@@ -90,7 +90,7 @@ pub enum DeviceRole {
   },
   "auth": {
     "cloudflare_team_domain": "your-team.cloudflareaccess.com",
-    "cloudflare_tunnel_id": "00000000-0000-0000-0000-000000000000",
+    "cloudflare_tunnel_id": "3f2b8c1e-5d47-4a96-8e0b-7c9d1f6a2b34",
     "inactive_seat_reclaim_days": 60
   },
   "devices": {
