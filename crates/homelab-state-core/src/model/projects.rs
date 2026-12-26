@@ -22,9 +22,6 @@ pub struct Project {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-// Projects are few and short-lived in memory; boxing would only obscure the
-// shape documented in SCHEMAS.md.
-#[allow(clippy::large_enum_variant)]
 pub enum ProjectKind {
     GitApp {
         repo: RepoConfig,
@@ -124,11 +121,13 @@ pub enum Exposure {
 }
 
 impl Exposure {
-    pub fn is_cloudflare(&self) -> bool {
+    #[must_use]
+    pub const fn is_cloudflare(&self) -> bool {
         !matches!(self, Self::InternalOnly { .. })
     }
 
     /// `(allowed_groups, allowed_users)`, both empty for public exposure.
+    #[must_use]
     pub fn allowed(&self) -> (&[Id], &[Id]) {
         match self {
             Self::InternalOnly {
@@ -153,7 +152,8 @@ pub enum EnvironmentName {
 }
 
 impl EnvironmentName {
-    pub fn as_str(self) -> &'static str {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Staging => "staging",
             Self::Production => "production",
@@ -172,6 +172,7 @@ pub struct ConfiguredEnvironment<'a> {
 
 impl Project {
     /// The environments that hold domains; `Initial` ones are skipped.
+    #[must_use]
     pub fn configured_environments(&self) -> Vec<ConfiguredEnvironment<'_>> {
         use EnvironmentName::{Production, Staging};
         let views = match &self.kind {
@@ -191,7 +192,7 @@ impl Project {
 }
 
 impl GitEnvironment {
-    fn view(&self, name: EnvironmentName) -> Option<ConfiguredEnvironment<'_>> {
+    const fn view(&self, name: EnvironmentName) -> Option<ConfiguredEnvironment<'_>> {
         let (domains, exposure) = match self {
             Self::Initial => return None,
             Self::Disabled {
@@ -211,7 +212,7 @@ impl GitEnvironment {
 }
 
 impl WpEnvironment {
-    fn view(&self, name: EnvironmentName) -> Option<ConfiguredEnvironment<'_>> {
+    const fn view(&self, name: EnvironmentName) -> Option<ConfiguredEnvironment<'_>> {
         let (domains, exposure) = match self {
             Self::Initial => return None,
             Self::Disabled { domains, exposure } | Self::Enabled { domains, exposure } => {

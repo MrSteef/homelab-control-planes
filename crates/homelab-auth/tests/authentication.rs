@@ -1,5 +1,13 @@
 //! Real RS256 tokens against the production verifier.
 
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a panic is how a test fails; clippy.toml only covers #[test] functions, not their helpers"
+)]
+
 use std::path::Path;
 
 use homelab_auth::{
@@ -39,13 +47,13 @@ fn setup() -> Setup {
     let state = fixtures();
     let config = config(&state);
     // Same key ID on purpose: keys must be kept apart by issuer.
-    let cloudflare = EphemeralIssuer::generate(config.cloudflare.clone());
-    let pocket_id = EphemeralIssuer::generate(config.pocket_id.clone());
+    let cloudflare = EphemeralIssuer::generate(config.cloudflare.clone()).unwrap();
+    let pocket_id = EphemeralIssuer::generate(config.pocket_id.clone()).unwrap();
     Setup {
         authenticator: Authenticator::with_sources(
             &config,
-            cloudflare.source(),
-            pocket_id.source(),
+            cloudflare.source().unwrap(),
+            pocket_id.source().unwrap(),
         ),
         cloudflare,
         pocket_id,
@@ -115,13 +123,13 @@ fn issuers_are_derived_from_system_json() {
 #[tokio::test]
 async fn valid_tokens_from_both_issuers() {
     let setup = setup();
-    let token = setup.cloudflare.token("Stefan@Family.com");
+    let token = setup.cloudflare.token("Stefan@Family.com").unwrap();
     let user = setup.send(&[(CLOUDFLARE, &token)]).await.unwrap();
     assert_eq!(user.user_id.as_str(), "stefan");
     assert_eq!(user.email, "stefan@family.com");
     assert!(user.is_admin() && user.require_admin().is_ok());
 
-    let token = setup.pocket_id.token("mom@family.com");
+    let token = setup.pocket_id.token("mom@family.com").unwrap();
     let bearer = format!("Bearer {token}");
     for header in [(PROXY, token.as_str()), ("authorization", &bearer)] {
         let user = setup.send(&[header]).await.unwrap();
@@ -147,7 +155,7 @@ async fn user_is_stored_in_the_request_extensions() {
             .into_parts()
             .0
     };
-    let mut parts = request(&setup.cloudflare.token("mom@family.com"));
+    let mut parts = request(&setup.cloudflare.token("mom@family.com").unwrap());
     setup
         .authenticator
         .authenticate_request(&mut parts, &setup.state.access)
@@ -174,7 +182,7 @@ async fn unknown_and_disabled_users_get_403() {
     ] {
         for (header, issuer) in [(CLOUDFLARE, &setup.cloudflare), (PROXY, &setup.pocket_id)] {
             let error = setup
-                .send(&[(header, &issuer.token(email))])
+                .send(&[(header, &issuer.token(email).unwrap())])
                 .await
                 .unwrap_err();
             assert_eq!(error.status(), StatusCode::FORBIDDEN);
@@ -190,7 +198,9 @@ async fn unacceptable_claims_get_401() {
         let good = issuer.claims("stefan@family.com");
         let now = good["iat"].as_u64().unwrap();
 
-        let expired = issuer.sign(&with(good.clone(), "exp", json!(now - 120)));
+        let expired = issuer
+            .sign(&with(good.clone(), "exp", json!(now - 120)))
+            .unwrap();
         let error = setup.send(&[(header, &expired)]).await.unwrap_err();
         assert!(matches!(error, AuthError::ExpiredToken), "{error}");
         assert_eq!(error.status(), StatusCode::UNAUTHORIZED);
@@ -206,7 +216,7 @@ async fn unacceptable_claims_get_401() {
             without(good.clone(), "iss"),
             without(good.clone(), "email"),
         ] {
-            let result = setup.send(&[(header, &issuer.sign(&bad))]).await;
+            let result = setup.send(&[(header, &issuer.sign(&bad).unwrap())]).await;
             Setup::assert_rejected(result, StatusCode::UNAUTHORIZED);
         }
     }
@@ -215,13 +225,13 @@ async fn unacceptable_claims_get_401() {
 #[tokio::test]
 async fn forged_tokens_get_401() {
     let setup = setup();
-    let token = setup.cloudflare.token("mom@family.com");
+    let token = setup.cloudflare.token("mom@family.com").unwrap();
     let [header, _, signature] = token.split('.').collect::<Vec<_>>()[..] else {
-        unreachable!()
+        panic!("a JWT has three parts")
     };
 
     // mom's signature on stefan's claims
-    let admin = setup.cloudflare.token("stefan@family.com");
+    let admin = setup.cloudflare.token("stefan@family.com").unwrap();
     let admin_claims = admin.split('.').nth(1).unwrap();
     let swapped = format!("{header}.{admin_claims}.{signature}");
     // one changed character in the signature
@@ -230,11 +240,14 @@ async fn forged_tokens_get_401() {
     damaged[middle] = if damaged[middle] == b'A' { b'B' } else { b'A' };
     let damaged = String::from_utf8(damaged).unwrap();
     // right claims and key ID, attacker's key
-    let attacker = EphemeralIssuer::generate(config(&setup.state).cloudflare);
-    let foreign_key = attacker.token("stefan@family.com");
-    let unknown_kid = attacker.with_kid("other").token("stefan@family.com");
+    let attacker = EphemeralIssuer::generate(config(&setup.state).cloudflare).unwrap();
+    let foreign_key = attacker.token("stefan@family.com").unwrap();
+    let unknown_kid = attacker
+        .with_kid("other")
+        .token("stefan@family.com")
+        .unwrap();
     // the public key used as an HMAC secret
-    let jwks = serde_json::to_string(&setup.cloudflare.jwks()).unwrap();
+    let jwks = serde_json::to_string(&setup.cloudflare.jwks().unwrap()).unwrap();
     let mut hs256 = Header::new(Algorithm::HS256);
     hs256.kid = Some("ephemeral".into());
     let confused = encode(
@@ -263,8 +276,8 @@ async fn forged_tokens_get_401() {
 #[tokio::test]
 async fn tokens_only_work_for_their_own_issuer() {
     let setup = setup();
-    let cloudflare = setup.cloudflare.token("stefan@family.com");
-    let pocket_id = setup.pocket_id.token("stefan@family.com");
+    let cloudflare = setup.cloudflare.token("stefan@family.com").unwrap();
+    let pocket_id = setup.pocket_id.token("stefan@family.com").unwrap();
     for headers in [
         vec![(CLOUDFLARE, pocket_id.as_str())],
         vec![(PROXY, cloudflare.as_str())],
@@ -290,8 +303,11 @@ async fn tokens_only_work_for_their_own_issuer() {
 async fn id_token_is_used_when_the_access_token_has_no_email() {
     let setup = setup();
     let claims = without(setup.pocket_id.claims("mom@family.com"), "email");
-    let access_token = setup.pocket_id.sign(&claims);
-    let id_token = format!("Bearer {}", setup.pocket_id.token("mom@family.com"));
+    let access_token = setup.pocket_id.sign(&claims).unwrap();
+    let id_token = format!(
+        "Bearer {}",
+        setup.pocket_id.token("mom@family.com").unwrap()
+    );
     let headers = [(PROXY, access_token.as_str()), ("authorization", &id_token)];
     let user = setup.send(&headers).await.unwrap();
     assert_eq!(user.user_id.as_str(), "mom");

@@ -14,6 +14,7 @@ use crate::{
     entity::{EntityEtag, EntityKey, TargetEntity, absent_etag, compute_etags},
     error::StateError,
     git::{AppInfo, CommitMeta, Git, LogEntry, LogQuery, Signature, commit_message},
+    model::User,
     state::{HomelabState, StateFile},
 };
 
@@ -38,10 +39,17 @@ pub enum ConfigError {
 
 impl StateRepoConfig {
     /// Reads `STATE_REPO_PATH` and `GIT_AUTO_PUSH` (default `false`).
+    ///
+    /// # Errors
+    ///
+    /// If `STATE_REPO_PATH` is missing or `GIT_AUTO_PUSH` is not a boolean.
     pub fn from_env(app: AppInfo) -> Result<Self, ConfigError> {
         Self::from_lookup(app, |name| env::var(name).ok())
     }
 
+    /// # Errors
+    ///
+    /// If `STATE_REPO_PATH` is missing or `GIT_AUTO_PUSH` is not a boolean.
     pub fn from_lookup(
         app: AppInfo,
         lookup: impl Fn(&str) -> Option<String>,
@@ -67,7 +75,7 @@ impl StateRepoConfig {
     }
 }
 
-/// A consistent read of all five files, with an ETag per entity.
+/// A consistent read of all five files, with an `ETag` per entity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StateSnapshot {
     pub state: HomelabState,
@@ -75,17 +83,25 @@ pub struct StateSnapshot {
 }
 
 impl StateSnapshot {
+    /// # Errors
+    ///
+    /// If an entity cannot be represented as JSON.
     pub fn new(state: HomelabState) -> Result<Self, StateError> {
         let etags = compute_etags(&state)?;
         Ok(Self { state, etags })
     }
 
-    pub fn etags(&self) -> &BTreeMap<EntityKey, String> {
+    #[must_use]
+    pub const fn etags(&self) -> &BTreeMap<EntityKey, String> {
         &self.etags
     }
 
     /// The version to send along with an edit form for `entity`. Entities that
-    /// do not exist (yet) have a fixed "absent" ETag.
+    /// do not exist (yet) have a fixed "absent" `ETag`.
+    ///
+    /// # Errors
+    ///
+    /// Never in practice; hashing is fallible because serialization is.
     pub fn etag(&self, entity: EntityKey) -> Result<EntityEtag, StateError> {
         let etag = match self.etags.get(&entity) {
             Some(etag) => etag.clone(),
@@ -135,9 +151,12 @@ enum LockMode {
 
 /// Holds the `flock` until dropped. The descriptor is close-on-exec, so `git`
 /// children do not inherit it.
-struct LockGuard(#[allow(dead_code)] File);
+struct LockGuard(#[expect(dead_code, reason = "held for its Drop")] File);
 
 impl StateRepo {
+    /// # Errors
+    ///
+    /// [`StateError::NotARepository`] unless the path is the root of a work tree.
     pub async fn open(config: StateRepoConfig) -> Result<Self, StateError> {
         Ok(Self {
             inner: Arc::new(Inner {
@@ -148,6 +167,7 @@ impl StateRepo {
         })
     }
 
+    #[must_use]
     pub fn path(&self) -> &Path {
         self.inner.git.root()
     }
@@ -157,6 +177,10 @@ impl StateRepo {
     /// Cross-file invariants are not checked, so that a clone broken by a
     /// manual edit can still be displayed and repaired. Call
     /// [`HomelabState::validate`] where that matters.
+    ///
+    /// # Errors
+    ///
+    /// If the lock cannot be taken, or a file cannot be read or parsed.
     pub async fn read_snapshot(&self) -> Result<StateSnapshot, StateError> {
         let root = self.path().to_owned();
         blocking(move || {
@@ -178,6 +202,12 @@ impl StateRepo {
     ///
     /// The work runs in its own task: dropping the returned future, as a web
     /// server does when a client disconnects, does not interrupt it halfway.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::Conflict`], [`StateError::Validation`] or
+    /// [`StateError::DirtyWorkTree`]; whatever `mutation` returns; or an I/O or
+    /// Git failure.
     pub async fn mutate<T, F>(
         &self,
         expected: Option<EntityEtag>,
@@ -200,6 +230,11 @@ impl StateRepo {
     /// [`StateError::RevertInvalid`] or [`StateError::RevertEmpty`]. Targets of
     /// the original commit are added to `meta`, so the revert shows up in the
     /// same activity logs.
+    ///
+    /// # Errors
+    ///
+    /// The aborts above, [`StateError::AdminRequired`],
+    /// [`StateError::UnknownCommit`], or an I/O or Git failure.
     pub async fn revert(&self, sha: &str, meta: CommitMeta) -> Result<Mutation<()>, StateError> {
         let inner = Arc::clone(&self.inner);
         let sha = sha.to_owned();
@@ -207,6 +242,10 @@ impl StateRepo {
     }
 
     /// Newest first, filtered and redacted for `query.viewer`.
+    ///
+    /// # Errors
+    ///
+    /// If `git log` fails.
     pub async fn log(&self, query: &LogQuery) -> Result<Vec<LogEntry>, StateError> {
         self.inner.git.log(query).await
     }
@@ -297,12 +336,12 @@ impl Inner {
 
         let paths: Vec<&str> = changed.keys().map(|file| file.path()).collect();
         let originals = self.write_files(changed).await?;
-        let committed = async {
+        let result = async {
             self.git.add(&paths).await?;
             self.git.commit(&message, &author, &committer, &paths).await
         }
         .await;
-        let commit = match committed {
+        let commit = match result {
             Ok(sha) => sha,
             Err(error) => {
                 self.roll_back(originals, &paths).await;
@@ -378,7 +417,7 @@ impl Inner {
             .access
             .users
             .get(&meta.initiated_by)
-            .is_some_and(|user| user.is_active_admin());
+            .is_some_and(User::is_active_admin);
         if !is_admin {
             return Err(StateError::AdminRequired);
         }

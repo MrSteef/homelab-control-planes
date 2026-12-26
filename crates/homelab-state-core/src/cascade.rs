@@ -66,6 +66,7 @@ pub struct SettingDeviation {
 }
 
 impl SettingsUser {
+    #[must_use]
     pub fn effective(&self) -> SettingsValues {
         let mut values = self.base.clone();
         for key in SettingKey::ALL {
@@ -79,6 +80,10 @@ impl SettingsUser {
 
 impl SettingsFile {
     /// The user's entry, or the implicit one derived from the default profile.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn resolve_user(&self, user: &Id) -> Result<SettingsUser, StateError> {
         if let Some(entry) = self.users.get(user) {
             return Ok(entry.clone());
@@ -93,11 +98,18 @@ impl SettingsFile {
     }
 
     /// The user's entry, created from the default profile if it was implicit.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn materialize_user(&mut self, user: &Id) -> Result<&mut SettingsUser, StateError> {
         let resolved = self.resolve_user(user)?;
         Ok(self.users.entry(user.clone()).or_insert(resolved))
     }
 
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn deviations(&self, user: &Id) -> Result<Vec<SettingDeviation>, StateError> {
         let entry = self.resolve_user(user)?;
         let profile = self.profile_values(&entry.profile)?;
@@ -126,6 +138,10 @@ impl SettingsFile {
     }
 
     /// Changes one value of `profile` and cascades it.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist. Nothing has changed then.
     pub fn cascade(
         &mut self,
         access: &AccessFile,
@@ -190,7 +206,8 @@ pub enum PackageChange {
 }
 
 impl PackageChange {
-    pub fn package(&self) -> &PackageName {
+    #[must_use]
+    pub const fn package(&self) -> &PackageName {
         match self {
             Self::Add(package) | Self::Remove(package) => package,
         }
@@ -214,6 +231,7 @@ pub struct PackageDeviation {
 
 impl AppsUser {
     /// `(base_packages ∪ add) \ remove`
+    #[must_use]
     pub fn effective(&self) -> PackageSet {
         self.base_packages
             .union(&self.add)
@@ -232,6 +250,10 @@ impl AppsUser {
 
 impl AppsFile {
     /// The user's entry, or the implicit one derived from the default profile.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn resolve_user(&self, user: &Id) -> Result<AppsUser, StateError> {
         if let Some(entry) = self.users.get(user) {
             return Ok(entry.clone());
@@ -247,12 +269,20 @@ impl AppsFile {
     }
 
     /// The user's entry, created from the default profile if it was implicit.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn materialize_user(&mut self, user: &Id) -> Result<&mut AppsUser, StateError> {
         let resolved = self.resolve_user(user)?;
         Ok(self.users.entry(user.clone()).or_insert(resolved))
     }
 
     /// Every package known to the profile or the user, sorted by name.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist.
     pub fn deviations(&self, user: &Id) -> Result<Vec<PackageDeviation>, StateError> {
         let entry = self.resolve_user(user)?;
         let profile = self.profile_packages(&entry.profile)?;
@@ -283,6 +313,10 @@ impl AppsFile {
     }
 
     /// Adds or removes one package of `profile` and cascades it.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::NotFound`] if the profile does not exist. Nothing has changed then.
     pub fn cascade(
         &mut self,
         access: &AccessFile,

@@ -68,7 +68,7 @@ enum Shelf {
 pub struct StaticPackageCatalog;
 
 impl StaticPackageCatalog {
-    fn desktop_packages(self) -> impl Iterator<Item = CatalogPackage> {
+    fn desktop_packages() -> impl Iterator<Item = CatalogPackage> {
         SAMPLE
             .iter()
             .filter(|entry| entry.shelf != Shelf::Hidden)
@@ -106,15 +106,14 @@ fn rank(package: &CatalogPackage, query: &str) -> Option<u8> {
 #[async_trait]
 impl PackageCatalogAdapter for StaticPackageCatalog {
     async fn curated(&self) -> Result<Vec<CatalogPackage>, AdapterError> {
-        let mut packages: Vec<_> = self.desktop_packages().filter(|p| p.curated).collect();
+        let mut packages: Vec<_> = Self::desktop_packages().filter(|p| p.curated).collect();
         packages.sort_by_cached_key(|p| (p.category, p.name.to_lowercase()));
         Ok(packages)
     }
 
     async fn search(&self, query: &str, limit: usize) -> Result<Vec<CatalogPackage>, AdapterError> {
         let query = query.trim().to_lowercase();
-        let mut matches: Vec<_> = self
-            .desktop_packages()
+        let mut matches: Vec<_> = Self::desktop_packages()
             .filter_map(|package| {
                 let rank = if query.is_empty() {
                     0
@@ -133,7 +132,7 @@ impl PackageCatalogAdapter for StaticPackageCatalog {
     }
 
     async fn get(&self, attr: &PackageName) -> Result<Option<CatalogPackage>, AdapterError> {
-        Ok(self.desktop_packages().find(|p| p.attr == *attr))
+        Ok(Self::desktop_packages().find(|p| p.attr == *attr))
     }
 }
 
@@ -157,7 +156,7 @@ const fn entry(
 
 #[rustfmt::skip]
 const SAMPLE: &[Entry] = {
-    use Category::*;
+    use Category::{Internet, Office, Media, Graphics, Communication, Games, Education, Development, Utilities};
     use Shelf::{Curated, Desktop, Hidden};
     &[
         entry(Curated, Internet, "firefox", "Firefox", "firefox", "Fast, private web browser"),
@@ -260,9 +259,9 @@ mod tests {
         let results = search("vi", 50).await;
         assert_eq!(attrs(&results)[..2], ["vscode", "vivaldi"]);
         // not desktop applications
-        assert!(search("htop", 10).await.is_empty());
-        assert!(search("compiler", 10).await.is_empty());
-        assert!(search("no such app", 10).await.is_empty());
+        assert_eq!(search("htop", 10).await, Vec::new());
+        assert_eq!(search("compiler", 10).await, Vec::new());
+        assert_eq!(search("no such app", 10).await, Vec::new());
 
         let shelf = StaticPackageCatalog.curated().await.unwrap();
         assert!(search("", usize::MAX).await.len() > shelf.len());

@@ -61,6 +61,7 @@ impl Default for MockDeployAdapter {
 }
 
 impl MockDeployAdapter {
+    #[must_use]
     pub fn with_duration(duration: Duration) -> Self {
         Self {
             duration,
@@ -84,6 +85,7 @@ impl DeployAdapter for MockDeployAdapter {
                     .or_insert((None, DeviceSyncStatus::Unknown));
                 state.1 = DeviceSyncStatus::Syncing;
             }
+            drop(states);
         }
         let states = Arc::clone(&self.states);
         let commit_sha = commit_sha.to_owned();
@@ -106,11 +108,11 @@ impl DeployAdapter for MockDeployAdapter {
     }
 
     async fn device_states(&self, devices: &[Id]) -> Result<Vec<DeviceSync>, AdapterError> {
-        let states = self.states.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = self.states.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(devices
             .iter()
             .map(|device| {
-                let (synced_commit_sha, status) = states
+                let (synced_commit_sha, status) = known
                     .get(device)
                     .cloned()
                     .unwrap_or((None, DeviceSyncStatus::Unknown));
@@ -133,7 +135,7 @@ mod tests {
     async fn mock_deploy_streams_stages_for_three_seconds() {
         let adapter = MockDeployAdapter::default();
         let devices = [Id::new("server").unwrap()];
-        let state = |adapter: &MockDeployAdapter| {
+        let server_state = |adapter: &MockDeployAdapter| {
             let states = adapter.states.lock().unwrap();
             states.get("server").cloned()
         };
@@ -144,7 +146,10 @@ mod tests {
 
         let started = tokio::time::Instant::now();
         let mut stream = adapter.deploy("abc123", &devices).await.unwrap();
-        assert_eq!(state(&adapter), Some((None, DeviceSyncStatus::Syncing)));
+        assert_eq!(
+            server_state(&adapter),
+            Some((None, DeviceSyncStatus::Syncing))
+        );
         let mut events = Vec::new();
         while let Some(event) = stream.recv().await {
             events.push(event);

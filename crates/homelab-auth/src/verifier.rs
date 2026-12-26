@@ -35,7 +35,8 @@ pub enum AuthError {
 }
 
 impl AuthError {
-    pub fn status(&self) -> StatusCode {
+    #[must_use]
+    pub const fn status(&self) -> StatusCode {
         match self {
             Self::MissingToken
             | Self::ExpiredToken
@@ -78,14 +79,18 @@ impl JwtVerifier {
 
     /// Checks signature, `iss`, `aud`, `exp` and `nbf`, and returns the
     /// lowercased `email` claim.
+    ///
+    /// # Errors
+    ///
+    /// If any check fails, the email is missing, or no keys can be loaded.
     pub async fn verify(&self, token: &str) -> Result<String, AuthError> {
-        let header = decode_header(token).map_err(rejected)?;
+        let header = decode_header(token).map_err(|e| rejected(&e))?;
         let kid = header
             .kid
             .ok_or_else(|| AuthError::InvalidToken("no key ID".into()))?;
         let key = self.decoding_key(&kid).await?;
         let claims = decode::<Claims>(token, &key, &self.validation)
-            .map_err(rejected)?
+            .map_err(|e| rejected(&e))?
             .claims;
         claims
             .email
@@ -97,14 +102,14 @@ impl JwtVerifier {
     async fn decoding_key(&self, kid: &str) -> Result<DecodingKey, AuthError> {
         let keys = self.keys.keys().await?;
         if let Some(jwk) = signing_key(&keys, kid) {
-            return DecodingKey::from_jwk(jwk).map_err(rejected);
+            return DecodingKey::from_jwk(jwk).map_err(|e| rejected(&e));
         }
         // Probably a key rotation. If the refresh fails, the token is still
         // simply signed by a key we do not know.
         if let Ok(keys) = self.keys.refresh().await
             && let Some(jwk) = signing_key(&keys, kid)
         {
-            return DecodingKey::from_jwk(jwk).map_err(rejected);
+            return DecodingKey::from_jwk(jwk).map_err(|e| rejected(&e));
         }
         Err(AuthError::InvalidToken("unknown signing key".into()))
     }
@@ -115,7 +120,7 @@ fn signing_key<'a>(keys: &'a JwkSet, kid: &str) -> Option<&'a Jwk> {
         .filter(|jwk| !matches!(jwk.common.public_key_use, Some(PublicKeyUse::Encryption)))
 }
 
-fn rejected(error: jsonwebtoken::errors::Error) -> AuthError {
+fn rejected(error: &jsonwebtoken::errors::Error) -> AuthError {
     match error.kind() {
         ErrorKind::ExpiredSignature => AuthError::ExpiredToken,
         _ => AuthError::InvalidToken(error.to_string()),

@@ -6,12 +6,13 @@ use async_trait::async_trait;
 use homelab_state_core::model::Maintenance;
 use serde::Serialize;
 
-use crate::{AdapterError, now};
+use crate::{AdapterError, days, now};
 
-const DAY_SECONDS: i64 = 24 * 60 * 60;
-const GIB: u64 = 1 << 30;
+const fn gib(count: u64) -> u64 {
+    count.saturating_mul(1 << 30)
+}
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FleetHealth {
     pub zfs_pools: Vec<ZfsPool>,
     pub disks: Vec<DiskHealth>,
@@ -54,11 +55,12 @@ pub struct VaultBackup {
 }
 
 impl VaultBackup {
+    #[must_use]
     pub fn assess(latest_zip_at: Option<i64>, maintenance: &Maintenance, now: i64) -> Self {
-        let max_age = i64::from(maintenance.vault_zip_max_age_days) * DAY_SECONDS;
+        let max_age = days(maintenance.vault_zip_max_age_days);
         Self {
             latest_zip_at,
-            is_overdue: latest_zip_at.is_none_or(|at| now - at > max_age),
+            is_overdue: latest_zip_at.is_none_or(|at| now.saturating_sub(at) > max_age),
         }
     }
 }
@@ -99,8 +101,8 @@ impl Default for MockFleetHealthAdapter {
     fn default() -> Self {
         Self {
             nix_store: Mutex::new(NixStore {
-                size_bytes: 84 * GIB,
-                last_gc_at: Some(now() - 21 * DAY_SECONDS),
+                size_bytes: gib(84),
+                last_gc_at: Some(now().saturating_sub(days(21))),
             }),
         }
     }
@@ -110,7 +112,7 @@ impl Default for MockFleetHealthAdapter {
 impl FleetHealthAdapter for MockFleetHealthAdapter {
     async fn health(&self, maintenance: &Maintenance) -> Result<FleetHealth, AdapterError> {
         let now = now();
-        let overdue_days = i64::from(maintenance.vault_zip_max_age_days) + 3;
+        let overdue_days = maintenance.vault_zip_max_age_days.saturating_add(3);
         let disk = |device: &str, temperature| DiskHealth {
             device: device.into(),
             model: "WDC WD80EFZZ".into(),
@@ -121,13 +123,13 @@ impl FleetHealthAdapter for MockFleetHealthAdapter {
             zfs_pools: vec![ZfsPool {
                 name: "tank".into(),
                 state: ZfsState::Online,
-                used_bytes: 3_400 * GIB,
-                total_bytes: 7_200 * GIB,
-                last_scrub_at: Some(now - 9 * DAY_SECONDS),
+                used_bytes: gib(3_400),
+                total_bytes: gib(7_200),
+                last_scrub_at: Some(now.saturating_sub(days(9))),
             }],
             disks: vec![disk("/dev/sda", 34), disk("/dev/sdb", 36)],
             vault_backup: VaultBackup::assess(
-                Some(now - overdue_days * DAY_SECONDS),
+                Some(now.saturating_sub(days(overdue_days))),
                 maintenance,
                 now,
             ),
@@ -138,21 +140,22 @@ impl FleetHealthAdapter for MockFleetHealthAdapter {
                 .clone(),
             deployment: CominStatus {
                 deployed_commit_sha: Some("0123456789abcdef0123456789abcdef01234567".into()),
-                deployed_at: Some(now - 2 * 60 * 60),
+                deployed_at: Some(now.saturating_sub(2 * 60 * 60)),
                 succeeded: true,
             },
         })
     }
 
     async fn collect_garbage(&self, _: &Maintenance) -> Result<GcReport, AdapterError> {
-        const SIZE_AFTER_GC: u64 = 52 * GIB;
+        const SIZE_AFTER_GC: u64 = gib(52);
         let mut store = self
             .nix_store
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let freed_bytes = store.size_bytes.saturating_sub(SIZE_AFTER_GC);
-        store.size_bytes -= freed_bytes;
+        store.size_bytes = store.size_bytes.saturating_sub(freed_bytes);
         store.last_gc_at = Some(now());
+        drop(store);
         Ok(GcReport { freed_bytes })
     }
 }
@@ -172,12 +175,12 @@ mod tests {
 
     #[test]
     fn vault_backup_is_overdue_after_the_configured_age() {
-        let now = 1_000 * DAY_SECONDS;
+        let now = days(1_000);
         let overdue = |age_seconds: Option<i64>| {
             VaultBackup::assess(age_seconds.map(|age| now - age), &maintenance(), now).is_overdue
         };
-        assert!(!overdue(Some(45 * DAY_SECONDS)));
-        assert!(overdue(Some(45 * DAY_SECONDS + 1)));
+        assert!(!overdue(Some(days(45))));
+        assert!(overdue(Some(days(45).saturating_add(1))));
         assert!(overdue(None));
     }
 

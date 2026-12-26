@@ -36,6 +36,11 @@ pub enum AdapterError {
     },
 }
 
+/// `count` days in seconds.
+fn days(count: u32) -> i64 {
+    i64::from(count).saturating_mul(24 * 60 * 60)
+}
+
 /// Current time in Unix seconds.
 fn now() -> i64 {
     std::time::SystemTime::now()

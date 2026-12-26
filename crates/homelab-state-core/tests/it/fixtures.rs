@@ -4,6 +4,7 @@ use homelab_state_core::{StateFile, state::parse_file};
 use serde_json::Value;
 
 use crate::support::{fixture_dir, fixture_state};
+use homelab_state_core::model::*;
 
 #[test]
 fn fixtures_are_valid_and_round_trip_byte_for_byte() {
@@ -92,7 +93,6 @@ fn documented_examples_parse() {
     let [system, access, settings, apps, projects] = examples[..] else {
         panic!("expected five examples, found {}", examples.len());
     };
-    use homelab_state_core::model::*;
     parse_file::<SystemFile>(StateFile::System, system).unwrap();
     parse_file::<AccessFile>(StateFile::Access, access).unwrap();
     parse_file::<SettingsFile>(StateFile::Settings, settings).unwrap();

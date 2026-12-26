@@ -152,7 +152,7 @@ pub(crate) fn commit_message(
     let mut trailer = |key: &str, value: &str| {
         let value = single_line(value);
         if !value.is_empty() {
-            message.push_str(&format!("{key}: {value}\n"));
+            message.extend([key, ": ", &value, "\n"]);
         }
     };
     if let Some(sha) = reverts {
@@ -184,9 +184,11 @@ const TRAILER_KEYS: [&str; 8] = [
 fn log_format() -> String {
     let mut format = "--format=%x1e%H%x1f%ct%x1f%an%x1f%s".to_owned();
     for key in TRAILER_KEYS {
-        format.push_str(&format!(
-            "%x1f%(trailers:key={key},valueonly,unfold,separator=%x1d)"
-        ));
+        format.extend([
+            "%x1f%(trailers:key=",
+            key,
+            ",valueonly,unfold,separator=%x1d)",
+        ]);
     }
     format
 }

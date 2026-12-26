@@ -32,12 +32,17 @@ pub(crate) fn staged(
     duration: Duration,
     on_success: impl FnOnce() + Send + 'static,
 ) -> ProgressStream {
-    let count = u32::try_from(stages.len()).unwrap_or(u32::MAX).max(1);
+    let count = u32::try_from(stages.len()).unwrap_or(u32::MAX);
+    let per_stage = duration.checked_div(count).unwrap_or_default();
     // Room for every event, so that a slow or absent reader never blocks.
-    let (sender, receiver) = mpsc::channel(stages.len() + 1);
+    let (sender, receiver) = mpsc::channel(stages.len().saturating_add(1));
     tokio::spawn(async move {
         for (index, stage) in stages.iter().enumerate() {
-            let percent = u8::try_from(index * 100 / stages.len()).unwrap_or(100);
+            let percent = index
+                .saturating_mul(100)
+                .checked_div(stages.len())
+                .and_then(|percent| u8::try_from(percent).ok())
+                .unwrap_or(100);
             let event = ProgressEvent {
                 percent,
                 message: (*stage).to_owned(),
@@ -45,7 +50,7 @@ pub(crate) fn staged(
             };
             // A closed channel only means that nobody is watching.
             let _ = sender.send(event).await;
-            tokio::time::sleep(duration / count).await;
+            tokio::time::sleep(per_stage).await;
         }
         on_success();
         let event = ProgressEvent {

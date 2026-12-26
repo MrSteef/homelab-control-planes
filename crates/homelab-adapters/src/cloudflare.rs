@@ -17,9 +17,7 @@ use homelab_state_core::{
 };
 use serde::Serialize;
 
-use crate::{AdapterError, now};
-
-const DAY_SECONDS: i64 = 24 * 60 * 60;
+use crate::{AdapterError, days, now};
 
 #[async_trait]
 pub trait CloudflareAdapter: Send + Sync {
@@ -78,6 +76,7 @@ pub struct DesiredState {
     pub tunnel_target: String,
 }
 
+#[must_use]
 pub fn tunnel_target(system: &SystemFile) -> String {
     format!("{}.cfargotunnel.com", system.auth.cloudflare_tunnel_id)
 }
@@ -98,9 +97,10 @@ fn service_policy(service: CoreService) -> Option<fn(&User) -> bool> {
         CoreService::Code => User::is_active_admin,
         CoreService::Projects => |u| u.features.projects || u.is_active_admin(),
         // Pocket ID is what users log in *with*. Putting Access in front of it
-        // would lock everyone out.
-        CoreService::Identity => return None,
-        CoreService::Git | CoreService::Vault | CoreService::Ntfy => return None,
+        // would lock everyone out. The others are internal-only.
+        CoreService::Identity | CoreService::Git | CoreService::Vault | CoreService::Ntfy => {
+            return None;
+        }
     })
 }
 
@@ -114,6 +114,7 @@ fn emails(access: &AccessFile, allowed: impl Fn(&Id, &User) -> bool) -> BTreeSet
 }
 
 impl DesiredState {
+    #[must_use]
     pub fn from_snapshot(snapshot: &StateSnapshot) -> Self {
         let state = &snapshot.state;
         let zones = &state.system.domains.zones;
@@ -238,6 +239,7 @@ pub struct DnsRecord {
 impl DnsRecord {
     /// The safety guardrail: only a `CNAME` that points at our own tunnel may
     /// ever be modified or deleted.
+    #[must_use]
     pub fn is_owned_by(&self, tunnel_target: &str) -> bool {
         self.record_type == "CNAME" && self.content == tunnel_target
     }
@@ -308,6 +310,7 @@ pub struct CloudflarePlan {
 }
 
 /// The exact difference between `desired` and `remote`.
+#[must_use]
 pub fn plan(desired: &DesiredState, remote: &RemoteState) -> CloudflarePlan {
     let mut plan = CloudflarePlan::default();
     plan_access_apps(desired, remote, &mut plan);
@@ -405,6 +408,7 @@ pub enum SeatRevocationReason {
     Inactive,
 }
 
+#[must_use]
 pub fn plan_seat_reclamation(
     snapshot: &StateSnapshot,
     seats: &[AccessSeat],
@@ -412,13 +416,16 @@ pub fn plan_seat_reclamation(
 ) -> Vec<SeatRevocation> {
     let state = &snapshot.state;
     let enabled = emails(&state.access, |_, _| true);
-    let max_idle = i64::from(state.system.auth.inactive_seat_reclaim_days) * DAY_SECONDS;
+    let max_idle = days(state.system.auth.inactive_seat_reclaim_days);
     seats
         .iter()
         .filter_map(|seat| {
             let reason = if !enabled.contains(&seat.email.to_lowercase()) {
                 SeatRevocationReason::NoEnabledUser
-            } else if seat.last_seen_at.is_some_and(|at| now - at >= max_idle) {
+            } else if seat
+                .last_seen_at
+                .is_some_and(|at| now.saturating_sub(at) >= max_idle)
+            {
                 SeatRevocationReason::Inactive
             } else {
                 return None;
@@ -442,7 +449,8 @@ pub struct DryRunCloudflareAdapter {
 
 impl DryRunCloudflareAdapter {
     /// Starts from the given account instead of an empty one.
-    pub fn with_remote(remote: RemoteState) -> Self {
+    #[must_use]
+    pub const fn with_remote(remote: RemoteState) -> Self {
         Self {
             remote: RwLock::new(remote),
         }

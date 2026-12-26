@@ -105,7 +105,8 @@ pub enum SettingValue {
 }
 
 impl SettingValue {
-    pub fn key(&self) -> SettingKey {
+    #[must_use]
+    pub const fn key(&self) -> SettingKey {
         match self {
             Self::Theme(_) => SettingKey::Theme,
             Self::UiScale(_) => SettingKey::UiScale,
@@ -118,6 +119,7 @@ impl SettingValue {
 }
 
 impl SettingsValues {
+    #[must_use]
     pub fn get(&self, key: SettingKey) -> SettingValue {
         match key {
             SettingKey::Theme => SettingValue::Theme(self.theme),

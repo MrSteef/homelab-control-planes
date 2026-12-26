@@ -8,7 +8,7 @@ use std::{
 use crate::{
     model::{
         CoreService, DeviceRole, DomainSet, Id, Project, ProjectKind, SCHEMA_VERSION,
-        SettingsOverrides, SettingsValues, is_fqdn,
+        SettingsOverrides, SettingsValues, User, is_fqdn,
     },
     state::HomelabState,
 };
@@ -62,6 +62,7 @@ impl fmt::Display for Violation {
 pub struct ValidationErrors(pub Vec<Violation>);
 
 impl ValidationErrors {
+    #[must_use]
     pub fn has(&self, rule: Rule) -> bool {
         self.0.iter().any(|violation| violation.rule == rule)
     }
@@ -86,6 +87,10 @@ impl HomelabState {
     ///
     /// Settings and app entries of deleted users are not violations; see
     /// [`crate::orphans`].
+    ///
+    /// # Errors
+    ///
+    /// Every violation found, not just the first.
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         let mut validator = Validator {
             state: self,
@@ -182,8 +187,9 @@ impl Validator<'_> {
                 );
                 continue;
             };
-            let depth = host.split('.').count() - zone.split('.').count();
-            if via_cloudflare && depth > 1 {
+            let below_first_level =
+                host.split('.').count() > zone.split('.').count().saturating_add(1);
+            if via_cloudflare && below_first_level {
                 self.fail(
                     Rule::CloudflareSubdomainDepth,
                     path,
@@ -282,7 +288,7 @@ impl Validator<'_> {
             self.not_reserved(id, &format!("access.groups.{id}"));
         }
         self.check(
-            access.users.values().any(|user| user.is_active_admin()),
+            access.users.values().any(User::is_active_admin),
             Rule::NoActiveAdmin,
             "access.users",
             "at least one enabled admin is required",
@@ -615,7 +621,9 @@ fn is_ui_scale(scale: f64) -> bool {
     let percent = (scale * 100.0).round();
     // The second check rejects values such as 1.1000000000000001, which would
     // otherwise be written to disk verbatim.
-    (75.0..=200.0).contains(&percent) && percent / 100.0 == scale && percent % 5.0 == 0.0
+    (75.0..=200.0).contains(&percent)
+        && (percent / 100.0).to_bits() == scale.to_bits()
+        && percent % 5.0 == 0.0
 }
 
 fn is_locale(locale: &str) -> bool {

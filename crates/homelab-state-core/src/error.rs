@@ -69,10 +69,7 @@ pub enum StateError {
     /// The revert applied, but the result was not a valid state, so it was
     /// aborted.
     #[error("reverting {sha} would leave an invalid state: {source}")]
-    RevertInvalid {
-        sha: String,
-        source: Box<StateError>,
-    },
+    RevertInvalid { sha: String, source: Box<Self> },
 
     #[error("reverting {sha} changes nothing")]
     RevertEmpty { sha: String },

@@ -1,5 +1,13 @@
 //! `HttpJwksSource` against a local server that can change keys or go down.
 
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a panic is how a test fails; clippy.toml only covers #[test] functions, not their helpers"
+)]
+
 use std::{
     sync::{
         Arc, Mutex,
@@ -42,10 +50,10 @@ impl Server {
                 handle.requests.fetch_add(1, Ordering::SeqCst);
                 let _ = stream.read(&mut [0; 4096]).await;
                 let body = handle.body.lock().unwrap().clone();
-                let (status, body) = match body {
-                    Some(body) => ("200 OK", body),
-                    None => ("503 Service Unavailable", String::new()),
-                };
+                let (status, body) = body.map_or_else(
+                    || ("503 Service Unavailable", String::new()),
+                    |body| ("200 OK", body),
+                );
                 let response = format!(
                     "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                     body.len()
@@ -57,7 +65,7 @@ impl Server {
     }
 
     fn publish(&self, issuer: &EphemeralIssuer) {
-        *self.body.lock().unwrap() = Some(serde_json::to_string(&issuer.jwks()).unwrap());
+        *self.body.lock().unwrap() = Some(serde_json::to_string(&issuer.jwks().unwrap()).unwrap());
     }
 
     fn go_down(&self) {
@@ -84,9 +92,9 @@ fn verifier(server: &Server, max_age: Duration, cooldown: Duration) -> JwtVerifi
 #[tokio::test]
 async fn keys_are_fetched_once_and_survive_an_outage() {
     let server = Server::start().await;
-    let issuer = EphemeralIssuer::generate(config());
+    let issuer = EphemeralIssuer::generate(config()).unwrap();
     server.publish(&issuer);
-    let token = issuer.token("mom@family.com");
+    let token = issuer.token("mom@family.com").unwrap();
 
     let cached = verifier(&server, FOREVER, FOREVER);
     for _ in 0..3 {
@@ -108,19 +116,19 @@ async fn keys_are_fetched_once_and_survive_an_outage() {
 #[tokio::test]
 async fn stale_keys_are_replaced_in_the_background() {
     let server = Server::start().await;
-    let old = EphemeralIssuer::generate(config()).with_kid("old");
-    let new = EphemeralIssuer::generate(config()).with_kid("new");
+    let old = EphemeralIssuer::generate(config()).unwrap().with_kid("old");
+    let new = EphemeralIssuer::generate(config()).unwrap().with_kid("new");
     server.publish(&old);
     let source = HttpJwksSource::with_timing(&server.url, Duration::ZERO, Duration::ZERO).unwrap();
     source.keys().await.unwrap();
     server.publish(&new);
     assert_eq!(
         *source.keys().await.unwrap(),
-        old.jwks(),
+        old.jwks().unwrap(),
         "served from cache"
     );
     tokio::time::timeout(Duration::from_secs(5), async {
-        while *source.keys().await.unwrap() != new.jwks() {
+        while *source.keys().await.unwrap() != new.jwks().unwrap() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
@@ -131,24 +139,35 @@ async fn stale_keys_are_replaced_in_the_background() {
 #[tokio::test]
 async fn key_rotation_is_picked_up_immediately() {
     let server = Server::start().await;
-    let old = EphemeralIssuer::generate(config()).with_kid("old");
-    let new = EphemeralIssuer::generate(config()).with_kid("new");
+    let old = EphemeralIssuer::generate(config()).unwrap().with_kid("old");
+    let new = EphemeralIssuer::generate(config()).unwrap().with_kid("new");
     server.publish(&old);
     let verifier = verifier(&server, FOREVER, Duration::ZERO);
-    verifier.verify(&old.token("mom@family.com")).await.unwrap();
+    verifier
+        .verify(&old.token("mom@family.com").unwrap())
+        .await
+        .unwrap();
     server.publish(&new);
-    verifier.verify(&new.token("mom@family.com")).await.unwrap();
+    verifier
+        .verify(&new.token("mom@family.com").unwrap())
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
 async fn made_up_key_ids_do_not_cause_a_request_each() {
     let server = Server::start().await;
-    let issuer = EphemeralIssuer::generate(config());
+    let issuer = EphemeralIssuer::generate(config()).unwrap();
     server.publish(&issuer);
     let verifier = verifier(&server, FOREVER, FOREVER);
-    let forged = EphemeralIssuer::generate(config()).with_kid("made-up");
+    let forged = EphemeralIssuer::generate(config())
+        .unwrap()
+        .with_kid("made-up");
     for _ in 0..5 {
-        let error = verifier.verify(&forged.token("x@y.zz")).await.unwrap_err();
+        let error = verifier
+            .verify(&forged.token("x@y.zz").unwrap())
+            .await
+            .unwrap_err();
         assert_eq!(error.status(), StatusCode::UNAUTHORIZED);
     }
     assert_eq!(server.requests(), 1);
@@ -157,9 +176,9 @@ async fn made_up_key_ids_do_not_cause_a_request_each() {
 #[tokio::test]
 async fn unreachable_issuer_without_cache_is_503() {
     let server = Server::start().await;
-    let issuer = EphemeralIssuer::generate(config());
+    let issuer = EphemeralIssuer::generate(config()).unwrap();
     let error = verifier(&server, FOREVER, Duration::ZERO)
-        .verify(&issuer.token("mom@family.com"))
+        .verify(&issuer.token("mom@family.com").unwrap())
         .await
         .unwrap_err();
     assert!(matches!(error, AuthError::KeysUnavailable(_)));

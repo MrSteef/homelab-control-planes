@@ -9,7 +9,7 @@ use tokio::sync::{Mutex, RwLock};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 /// Age after which cached keys are refreshed in the background.
-const MAX_AGE: Duration = Duration::from_secs(60 * 60);
+const MAX_AGE: Duration = Duration::from_hours(1);
 /// Minimum time between requests, so that tokens with made-up key IDs or an
 /// unreachable issuer cannot cause a request each.
 const COOLDOWN: Duration = Duration::from_secs(30);
@@ -40,6 +40,7 @@ pub struct InMemoryJwksSource {
 }
 
 impl InMemoryJwksSource {
+    #[must_use]
     pub fn new(keys: JwkSet) -> Self {
         Self {
             keys: Arc::new(keys),
@@ -85,11 +86,18 @@ struct Attempt {
 }
 
 impl HttpJwksSource {
+    /// # Errors
+    ///
+    /// If no HTTP client can be created.
     pub fn new(url: impl Into<String>) -> Result<Self, JwksError> {
         Self::with_timing(url, MAX_AGE, COOLDOWN)
     }
 
     /// Like [`HttpJwksSource::new`] with explicit refresh timing.
+    ///
+    /// # Errors
+    ///
+    /// If no HTTP client can be created.
     pub fn with_timing(
         url: impl Into<String>,
         max_age: Duration,
@@ -173,6 +181,8 @@ impl Inner {
             keys: Arc::clone(&keys),
             fetched_at: Instant::now(),
         });
+        // Only now, so that waiting callers find the new keys.
+        drop(last_attempt);
         Ok(keys)
     }
 

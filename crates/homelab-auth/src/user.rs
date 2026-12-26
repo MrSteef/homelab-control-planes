@@ -15,10 +15,14 @@ pub struct AuthenticatedUser {
 }
 
 impl AuthenticatedUser {
+    #[must_use]
     pub fn is_admin(&self) -> bool {
         self.role == UserRole::Admin
     }
 
+    /// # Errors
+    ///
+    /// [`AuthError::AdminRequired`] for everyone else.
     pub fn require_admin(&self) -> Result<(), AuthError> {
         if self.is_admin() {
             Ok(())
@@ -29,6 +33,10 @@ impl AuthenticatedUser {
 }
 
 /// Finds the enabled user with this verified email address.
+///
+/// # Errors
+///
+/// [`AuthError::UnknownUser`] or [`AuthError::DisabledUser`].
 pub fn resolve_user(email: &str, access: &AccessFile) -> Result<AuthenticatedUser, AuthError> {
     let email = email.trim().to_lowercase();
     let mut matches = access.users.iter().filter(|(_, user)| user.email == email);

@@ -36,10 +36,17 @@ pub struct AuthConfig {
 impl AuthConfig {
     /// Issuers come from `system.json`, audiences from `CF_ACCESS_AUD` and
     /// `OIDC_CLIENT_ID`.
+    ///
+    /// # Errors
+    ///
+    /// If an audience variable is missing, or the identity service is.
     pub fn from_env(system: &SystemFile) -> Result<Self, ConfigError> {
         Self::from_lookup(system, |name| env::var(name).ok())
     }
 
+    /// # Errors
+    ///
+    /// If an audience variable is missing, or the identity service is.
     pub fn from_lookup(
         system: &SystemFile,
         lookup: impl Fn(&str) -> Option<String>,
@@ -73,7 +80,8 @@ pub struct Authenticator {
 }
 
 impl Authenticator {
-    pub fn new(cloudflare: JwtVerifier, pocket_id: JwtVerifier) -> Self {
+    #[must_use]
+    pub const fn new(cloudflare: JwtVerifier, pocket_id: JwtVerifier) -> Self {
         Self {
             cloudflare,
             pocket_id,
@@ -85,6 +93,10 @@ impl Authenticator {
     /// In debug builds only, `DEV_TEST_JWKS_PATH` may name a local JWKS file to
     /// take the public keys from instead, for UI work without a network. Tokens
     /// are verified in exactly the same way.
+    ///
+    /// # Errors
+    ///
+    /// If no HTTP client can be created, or the development key file is unusable.
     pub fn from_config(config: &AuthConfig) -> Result<Self, ConfigError> {
         #[cfg(debug_assertions)]
         if let Some(path) = env::var_os("DEV_TEST_JWKS_PATH") {
@@ -110,6 +122,10 @@ impl Authenticator {
     }
 
     /// Verifies the request's token and resolves its user in `access`.
+    ///
+    /// # Errors
+    ///
+    /// See [`AuthError`]; [`AuthError::status`] gives the HTTP status to answer.
     pub async fn authenticate(
         &self,
         headers: &HeaderMap,
@@ -120,6 +136,10 @@ impl Authenticator {
 
     /// Like [`Authenticator::authenticate`], and stores the user in the request
     /// extensions for handlers.
+    ///
+    /// # Errors
+    ///
+    /// See [`Authenticator::authenticate`]. No user is stored in that case.
     pub async fn authenticate_request(
         &self,
         request: &mut Parts,
@@ -141,10 +161,10 @@ impl Authenticator {
         // oauth2-proxy can send the access token and the ID token side by side.
         // Access tokens need not carry an email, so fall through to the other
         // token in exactly that case.
-        let mut result = Err(AuthError::MissingToken);
-        if let Some(token) = headers.get(OAUTH2_PROXY_HEADER) {
-            result = self.pocket_id.verify(token_text(token)?).await;
-        }
+        let mut result = match headers.get(OAUTH2_PROXY_HEADER) {
+            Some(token) => self.pocket_id.verify(token_text(token)?).await,
+            None => Err(AuthError::MissingToken),
+        };
         if matches!(
             result,
             Err(AuthError::MissingToken | AuthError::MissingEmail)
@@ -188,12 +208,20 @@ mod tests {
         let issuer = crate::testing::EphemeralIssuer::generate(IssuerConfig {
             issuer: "https://id.family.com".into(),
             audience: "settings".into(),
-        });
+        })
+        .unwrap();
         let path = env::temp_dir().join(format!("homelab-jwks-{}.json", std::process::id()));
-        std::fs::write(&path, serde_json::to_string(&issuer.jwks()).unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            serde_json::to_string(&issuer.jwks().unwrap()).unwrap(),
+        )
+        .unwrap();
         let loaded = dev_keys(&path);
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(*loaded.unwrap().keys().await.unwrap(), issuer.jwks());
+        assert_eq!(
+            *loaded.unwrap().keys().await.unwrap(),
+            issuer.jwks().unwrap()
+        );
         assert!(dev_keys(&path).is_err());
     }
 }

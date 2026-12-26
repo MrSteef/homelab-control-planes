@@ -11,7 +11,8 @@ pub struct Orphans {
 }
 
 impl Orphans {
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.settings.is_empty() && self.apps.is_empty()
     }
 
@@ -23,6 +24,7 @@ impl Orphans {
     }
 }
 
+#[must_use]
 pub fn find_orphans(state: &HomelabState) -> Orphans {
     let unknown = |id: &&Id| !state.access.users.contains_key(*id);
     Orphans {

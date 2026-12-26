@@ -35,6 +35,7 @@ pub struct User {
 }
 
 impl User {
+    #[must_use]
     pub fn is_active_admin(&self) -> bool {
         self.enabled && self.role == UserRole::Admin
     }
@@ -48,6 +49,10 @@ pub enum UserRole {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one independent flag per feature, as documented in SCHEMAS.md"
+)]
 pub struct Features {
     pub nas: bool,
     pub web_desktop: bool,

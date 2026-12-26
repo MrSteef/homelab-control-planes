@@ -13,6 +13,10 @@ use sha2::{Digest, Sha256};
 
 /// Serializes with 2-space indentation, sorted object keys and one trailing
 /// newline.
+///
+/// # Errors
+///
+/// If `value` cannot be represented as JSON.
 pub fn to_canonical_json<T: Serialize>(value: &T) -> serde_json::Result<String> {
     let value = sort_keys(serde_json::to_value(value)?);
     let mut json = serde_json::to_string_pretty(&value)?;
@@ -41,6 +45,10 @@ fn sort_keys(value: Value) -> Value {
 }
 
 /// Lowercase hex SHA-256 of a value's canonical JSON.
+///
+/// # Errors
+///
+/// If `value` cannot be represented as JSON.
 pub fn canonical_sha256<T: Serialize>(value: &T) -> serde_json::Result<String> {
     Ok(hex::encode(Sha256::digest(to_canonical_json(value)?)))
 }
@@ -51,6 +59,10 @@ pub fn canonical_sha256<T: Serialize>(value: &T) -> serde_json::Result<String> {
 /// the flattened `role`/`kind` enums, and serde ignores extra fields next to
 /// unit variants such as `{"state": "initial", "branch": "main"}`. Instead,
 /// every field that would be lost by a round trip is reported.
+///
+/// # Errors
+///
+/// A message naming the syntax error, type mismatch or unknown fields.
 pub fn parse_strict<T: Serialize + DeserializeOwned>(json: &str) -> Result<T, String> {
     let typed: T = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let input: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
@@ -91,11 +103,15 @@ fn find_lost_fields(input: &Value, output: &Value, path: &str, lost: &mut Vec<St
 /// Replaces `path` atomically: temp file in the same directory, `fsync`,
 /// `rename`, then `fsync` of the directory. An existing file keeps its mode; a
 /// new one gets `new_file_mode`.
+///
+/// # Errors
+///
+/// If any step fails. `path` then still has its previous contents.
 pub fn write_atomic(path: &Path, contents: &[u8], new_file_mode: u32) -> io::Result<()> {
     let dir = path
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+        .unwrap_or_else(|| Path::new("."));
     let mode = match fs::metadata(path) {
         Ok(existing) => existing.permissions().mode() & 0o7777,
         Err(e) if e.kind() == io::ErrorKind::NotFound => new_file_mode,

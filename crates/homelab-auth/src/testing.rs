@@ -20,6 +20,15 @@ use serde_json::{Value, json};
 
 use crate::{InMemoryJwksSource, IssuerConfig, JwtVerifier};
 
+/// The harness itself failed; tests can simply unwrap this.
+#[derive(Debug, thiserror::Error)]
+pub enum TestingError {
+    #[error("cannot generate an RSA key")]
+    KeyGeneration,
+    #[error("cannot encode the key or sign the token: {0}")]
+    Jwt(#[from] jsonwebtoken::errors::Error),
+}
+
 pub struct EphemeralIssuer {
     config: IssuerConfig,
     kid: String,
@@ -29,46 +38,57 @@ pub struct EphemeralIssuer {
 impl EphemeralIssuer {
     /// Generates a new RSA-2048 key pair.
     ///
-    /// # Panics
+    /// # Errors
     ///
     /// If the system cannot generate keys.
-    pub fn generate(config: IssuerConfig) -> Self {
-        let pair = KeyPair::generate(KeySize::Rsa2048).expect("RSA key generation");
-        let der: Pkcs8V1Der<'_> = pair.as_der().expect("PKCS#8 encoding");
+    pub fn generate(config: IssuerConfig) -> Result<Self, TestingError> {
+        let pair = KeyPair::generate(KeySize::Rsa2048).map_err(|_| TestingError::KeyGeneration)?;
+        let der: Pkcs8V1Der<'_> = pair.as_der().map_err(|_| TestingError::KeyGeneration)?;
         let pem = pem::encode(&pem::Pem::new("PRIVATE KEY", der.as_ref()));
-        Self {
+        Ok(Self {
             config,
             kid: "ephemeral".into(),
-            key: EncodingKey::from_rsa_pem(pem.as_bytes()).expect("a valid RSA key"),
-        }
+            key: EncodingKey::from_rsa_pem(pem.as_bytes())?,
+        })
     }
 
+    #[must_use]
     pub fn with_kid(mut self, kid: impl Into<String>) -> Self {
         self.kid = kid.into();
         self
     }
 
     /// The public half, as an issuer would publish it.
-    pub fn jwks(&self) -> JwkSet {
-        let mut jwk = Jwk::from_encoding_key(&self.key, Algorithm::RS256).expect("a public key");
+    ///
+    /// # Errors
+    ///
+    /// If the public key cannot be derived.
+    pub fn jwks(&self) -> Result<JwkSet, TestingError> {
+        let mut jwk = Jwk::from_encoding_key(&self.key, Algorithm::RS256)?;
         jwk.common.key_id = Some(self.kid.clone());
-        JwkSet { keys: vec![jwk] }
+        Ok(JwkSet { keys: vec![jwk] })
     }
 
-    pub fn source(&self) -> Arc<InMemoryJwksSource> {
-        Arc::new(InMemoryJwksSource::new(self.jwks()))
+    /// # Errors
+    ///
+    /// See [`EphemeralIssuer::jwks`].
+    pub fn source(&self) -> Result<Arc<InMemoryJwksSource>, TestingError> {
+        Ok(Arc::new(InMemoryJwksSource::new(self.jwks()?)))
     }
 
-    pub fn verifier(&self) -> JwtVerifier {
-        JwtVerifier::new(&self.config, self.source())
+    /// # Errors
+    ///
+    /// See [`EphemeralIssuer::jwks`].
+    pub fn verifier(&self) -> Result<JwtVerifier, TestingError> {
+        Ok(JwtVerifier::new(&self.config, self.source()?))
     }
 
     /// Claims of a token that is valid for the next five minutes.
+    #[must_use]
     pub fn claims(&self, email: &str) -> Value {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .expect("a clock after 1970")
-            .as_secs();
+            .map_or(0, |elapsed| elapsed.as_secs());
         json!({
             "iss": self.config.issuer,
             "aud": [self.config.audience],
@@ -76,19 +96,27 @@ impl EphemeralIssuer {
             "email": email,
             "iat": now,
             "nbf": now,
-            "exp": now + 300,
+            "exp": now.saturating_add(300),
         })
     }
 
     /// A valid token for `email`.
-    pub fn token(&self, email: &str) -> String {
+    ///
+    /// # Errors
+    ///
+    /// If signing fails.
+    pub fn token(&self, email: &str) -> Result<String, TestingError> {
         self.sign(&self.claims(email))
     }
 
     /// Signs arbitrary claims, for expired or otherwise unacceptable tokens.
-    pub fn sign(&self, claims: &Value) -> String {
+    ///
+    /// # Errors
+    ///
+    /// If signing fails.
+    pub fn sign(&self, claims: &Value) -> Result<String, TestingError> {
         let mut header = Header::new(Algorithm::RS256);
         header.kid = Some(self.kid.clone());
-        encode(&header, claims, &self.key).expect("signing")
+        Ok(encode(&header, claims, &self.key)?)
     }
 }

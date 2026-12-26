@@ -2,7 +2,7 @@
 //!
 //! Two naming schemes exist on purpose:
 //!
-//! * [`EntityKey`] identifies one JSON object in one file, and is what ETags
+//! * [`EntityKey`] identifies one JSON object in one file, and is what `ETags`
 //!   cover. `user:mom` (`access.json`), `settings-user:mom` and
 //!   `apps-user:mom` are separate keys, so an app install never invalidates an
 //!   open account form.
@@ -115,6 +115,7 @@ pub struct EntityEtag {
 pub struct TargetEntity(EntityKey);
 
 impl TargetEntity {
+    #[must_use]
     pub fn user(id: &Id) -> Self {
         Self(EntityKey::User(id.clone()))
     }
@@ -135,8 +136,12 @@ impl fmt::Display for TargetEntity {
     }
 }
 
-/// ETag of an entity that does not exist: the hash of JSON `null`. Passing it
-/// as the expected ETag means "only if nobody created this in the meantime".
+/// `ETag` of an entity that does not exist: the hash of JSON `null`. Passing it
+/// as the expected `ETag` means "only if nobody created this in the meantime".
+///
+/// # Errors
+///
+/// Never in practice; hashing is fallible because serialization is.
 pub fn absent_etag() -> Result<String, StateError> {
     etag(&())
 }
@@ -145,7 +150,22 @@ fn etag<T: Serialize>(value: &T) -> Result<String, StateError> {
     canonical_sha256(value).map_err(|e| StateError::Rejected(format!("cannot hash entity: {e}")))
 }
 
-/// SHA-256 ETags of every entity in `state`.
+fn add_etags<T: Serialize>(
+    etags: &mut BTreeMap<EntityKey, String>,
+    entries: &BTreeMap<Id, T>,
+    key: fn(Id) -> EntityKey,
+) -> Result<(), StateError> {
+    for (id, entry) in entries {
+        etags.insert(key(id.clone()), etag(entry)?);
+    }
+    Ok(())
+}
+
+/// SHA-256 `ETags` of every entity in `state`.
+///
+/// # Errors
+///
+/// If an entity cannot be represented as JSON.
 pub fn compute_etags(state: &HomelabState) -> Result<BTreeMap<EntityKey, String>, StateError> {
     let mut etags = BTreeMap::from([
         (EntityKey::SystemDomains, etag(&state.system.domains)?),
@@ -160,27 +180,17 @@ pub fn compute_etags(state: &HomelabState) -> Result<BTreeMap<EntityKey, String>
         ),
         (EntityKey::AppsDefault, etag(&state.apps.default_profile)?),
     ]);
-    fn add<T: Serialize>(
-        etags: &mut BTreeMap<EntityKey, String>,
-        entries: &BTreeMap<Id, T>,
-        key: fn(Id) -> EntityKey,
-    ) -> Result<(), StateError> {
-        for (id, entry) in entries {
-            etags.insert(key(id.clone()), etag(entry)?);
-        }
-        Ok(())
-    }
-    add(&mut etags, &state.system.devices, EntityKey::Device)?;
-    add(&mut etags, &state.access.groups, EntityKey::Group)?;
-    add(&mut etags, &state.access.users, EntityKey::User)?;
-    add(
+    add_etags(&mut etags, &state.system.devices, EntityKey::Device)?;
+    add_etags(&mut etags, &state.access.groups, EntityKey::Group)?;
+    add_etags(&mut etags, &state.access.users, EntityKey::User)?;
+    add_etags(
         &mut etags,
         &state.settings.profiles,
         EntityKey::SettingsProfile,
     )?;
-    add(&mut etags, &state.settings.users, EntityKey::SettingsUser)?;
-    add(&mut etags, &state.apps.profiles, EntityKey::AppsProfile)?;
-    add(&mut etags, &state.apps.users, EntityKey::AppsUser)?;
-    add(&mut etags, &state.projects.projects, EntityKey::Project)?;
+    add_etags(&mut etags, &state.settings.users, EntityKey::SettingsUser)?;
+    add_etags(&mut etags, &state.apps.profiles, EntityKey::AppsProfile)?;
+    add_etags(&mut etags, &state.apps.users, EntityKey::AppsUser)?;
+    add_etags(&mut etags, &state.projects.projects, EntityKey::Project)?;
     Ok(etags)
 }

@@ -1,4 +1,4 @@
-//! Repository mirroring and WordPress staging/production jobs.
+//! Repository mirroring and `WordPress` staging/production jobs.
 
 use std::{
     collections::BTreeMap,
@@ -67,6 +67,7 @@ impl Default for MockProjectProvisioner {
 }
 
 impl MockProjectProvisioner {
+    #[must_use]
     pub fn with_duration(duration: Duration) -> Self {
         Self {
             duration,
@@ -125,10 +126,11 @@ impl ProjectProvisionerAdapter for MockProjectProvisioner {
                     .unwrap_or_else(PoisonError::into_inner);
                 let list = snapshots.entry(project.clone()).or_default();
                 let snapshot = Snapshot {
-                    id: format!("pre-promote-{}", list.len() + 1),
+                    id: format!("pre-promote-{}", list.len().saturating_add(1)),
                     created_at: now(),
                 };
                 list.insert(0, snapshot);
+                drop(snapshots);
                 staged(
                     &[
                         "Saving a snapshot of production",
@@ -211,7 +213,7 @@ mod tests {
         assert_eq!(finish(stream).await, JobStatus::Succeeded);
         // Snapshots belong to one project.
         let other = Id::new("family-recipes").unwrap();
-        assert!(adapter.list_snapshots(&other).await.unwrap().is_empty());
+        assert_eq!(adapter.list_snapshots(&other).await.unwrap(), Vec::new());
     }
 
     #[tokio::test(start_paused = true)]

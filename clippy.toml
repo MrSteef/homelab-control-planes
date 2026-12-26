@@ -1,0 +1,6 @@
+# A panic is how a test fails. These only affect #[test] functions and
+# #[cfg(test)] modules; everything else follows [workspace.lints.clippy].
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true

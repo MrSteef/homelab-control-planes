@@ -31,10 +31,16 @@ macro_rules! selector {
         impl $name {
             pub const VARIABLE: &'static str = $variable;
 
+            /// # Errors
+            ///
+            /// If the variable is missing or has an unknown value.
             pub fn from_env() -> Result<Self, SelectorError> {
                 Self::from_lookup(|name| env::var(name).ok())
             }
 
+            /// # Errors
+            ///
+            /// If the variable is missing or has an unknown value.
             pub fn from_lookup(
                 lookup: impl Fn(&str) -> Option<String>,
             ) -> Result<Self, SelectorError> {
@@ -93,10 +99,16 @@ pub struct AdapterSelection {
 }
 
 impl AdapterSelection {
+    /// # Errors
+    ///
+    /// If a variable is missing or has an unknown value.
     pub fn from_env() -> Result<Self, SelectorError> {
         Self::from_lookup(|name| env::var(name).ok())
     }
 
+    /// # Errors
+    ///
+    /// If a variable is missing or has an unknown value.
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, SelectorError> {
         Ok(Self {
             cloudflare: CloudflareSelector::from_lookup(&lookup)?,

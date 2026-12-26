@@ -30,7 +30,8 @@ impl StateFile {
     ];
 
     /// Path relative to the repository root.
-    pub fn path(self) -> &'static str {
+    #[must_use]
+    pub const fn path(self) -> &'static str {
         match self {
             Self::System => "data/system.json",
             Self::Access => "data/access.json",
@@ -59,6 +60,10 @@ pub struct HomelabState {
 impl HomelabState {
     /// Reads and strictly parses all five files below `root`, without locking
     /// and without cross-file validation.
+    ///
+    /// # Errors
+    ///
+    /// If a file cannot be read or parsed.
     pub fn load(root: &Path) -> Result<Self, StateError> {
         Ok(Self {
             system: load_file(root, StateFile::System)?,
@@ -70,6 +75,10 @@ impl HomelabState {
     }
 
     /// The exact bytes a writer must store for `file`.
+    ///
+    /// # Errors
+    ///
+    /// If the file cannot be represented as JSON.
     pub fn to_json(&self, file: StateFile) -> Result<String, StateError> {
         match file {
             StateFile::System => to_canonical_json(&self.system),
@@ -111,6 +120,10 @@ fn load_file<T: Serialize + DeserializeOwned>(
 
 /// Parses one state file, checking `schema_version` before anything else so
 /// that a future format is reported as such and not as a field error.
+///
+/// # Errors
+///
+/// [`StateError::UnsupportedSchemaVersion`] or [`StateError::Parse`].
 pub fn parse_file<T: Serialize + DeserializeOwned>(
     file: StateFile,
     json: &str,

@@ -1,10 +1,11 @@
 use homelab_state_core::{
     StateError,
     cascade::{CascadeMode, CascadeOutcome, DeviationStatus, PackageChange},
-    model::{Browser, PackageName, PackageSet, SettingKey, SettingValue, Theme},
+    model::{Browser, PackageName, PackageSet, SettingKey, SettingValue, SettingsOverrides, Theme},
 };
 
 use crate::support::{fixture_state, id};
+use DeviationStatus::*;
 
 fn targets(outcome: &CascadeOutcome) -> Vec<String> {
     outcome.targets.iter().map(ToString::to_string).collect()
@@ -83,7 +84,7 @@ fn settings_profile_only_pins_implicit_users_to_the_old_value() {
     let brother = &settings.users["brother"];
     assert_eq!(brother.profile, id("family"));
     assert_eq!(brother.base, before.profiles["family"].values);
-    assert_eq!(brother.overrides, Default::default());
+    assert_eq!(brother.overrides, SettingsOverrides::default());
     // Existing entries are untouched; disabled users are not materialized.
     assert_eq!(settings.users["stefan"], before.users["stefan"]);
     assert_eq!(settings.users["mom"], before.users["mom"]);
@@ -189,7 +190,6 @@ fn apps_resolution_and_deviation() {
         .into_iter()
         .map(|d| (d.package.to_string(), d.status, d.in_profile, d.installed))
         .collect();
-    use DeviationStatus::*;
     assert_eq!(
         summary,
         [

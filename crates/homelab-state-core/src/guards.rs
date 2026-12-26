@@ -14,6 +14,10 @@ fn ensure_unused(entity: EntityKey, referenced_by: Vec<String>) -> Result<(), St
 }
 
 /// Refused while any user is a member or any project environment allows it.
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing what refers to it.
 pub fn delete_group(state: &mut HomelabState, group: &Id) -> Result<(), StateError> {
     let entity = EntityKey::Group(group.clone());
     if !state.access.groups.contains_key(group) {
@@ -41,6 +45,10 @@ pub fn delete_group(state: &mut HomelabState, group: &Id) -> Result<(), StateErr
 /// Refused while the user owns a project, or is named in a project's
 /// `allowed_users` or `mail_service`. Leftover settings and app entries become
 /// orphans; see [`crate::orphans`].
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing what refers to it.
 pub fn delete_user(state: &mut HomelabState, user: &Id) -> Result<(), StateError> {
     use crate::model::ProjectKind;
 
@@ -67,6 +75,10 @@ pub fn delete_user(state: &mut HomelabState, user: &Id) -> Result<(), StateError
 }
 
 /// Refused for the default profile and while any user is on the profile.
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing what refers to it.
 pub fn delete_settings_profile(state: &mut HomelabState, profile: &Id) -> Result<(), StateError> {
     let entity = EntityKey::SettingsProfile(profile.clone());
     if !state.settings.profiles.contains_key(profile) {
@@ -86,6 +98,10 @@ pub fn delete_settings_profile(state: &mut HomelabState, profile: &Id) -> Result
 }
 
 /// Refused for the default profile and while any user is on the profile.
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing what refers to it.
 pub fn delete_apps_profile(state: &mut HomelabState, profile: &Id) -> Result<(), StateError> {
     let entity = EntityKey::AppsProfile(profile.clone());
     if !state.apps.profiles.contains_key(profile) {

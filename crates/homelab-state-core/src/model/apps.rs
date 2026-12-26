@@ -43,6 +43,9 @@ pub struct InvalidPackageName(pub String);
 pub struct PackageName(String);
 
 impl PackageName {
+    /// # Errors
+    ///
+    /// If `value` does not match the pattern.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidPackageName> {
         let value = value.into();
         let valid = value.split('.').all(|part| {
@@ -58,6 +61,7 @@ impl PackageName {
         }
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -104,12 +108,12 @@ pub struct PackageSet(BTreeSet<PackageName>);
 impl TryFrom<Vec<PackageName>> for PackageSet {
     type Error = String;
     fn try_from(names: Vec<PackageName>) -> Result<Self, Self::Error> {
-        if let Some(pair) = names.windows(2).find(|pair| pair[0] >= pair[1]) {
-            return Err(format!(
-                "package list must be sorted and deduplicated, but {:?} is followed by {:?}",
-                pair[0].as_str(),
-                pair[1].as_str()
-            ));
+        for (name, next) in names.iter().zip(names.iter().skip(1)) {
+            if name >= next {
+                return Err(format!(
+                    "package list must be sorted and deduplicated, but {name} is followed by {next}"
+                ));
+            }
         }
         Ok(Self(names.into_iter().collect()))
     }

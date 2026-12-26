@@ -1,7 +1,16 @@
 //! The dry-run planner against the golden fixtures.
 
-use std::path::Path;
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a panic is how a test fails; clippy.toml only covers #[test] functions, not their helpers"
+)]
 
+use std::{collections::BTreeSet, path::Path};
+
+use SeatRevocationReason::*;
 use homelab_adapters::cloudflare::*;
 use homelab_state_core::{HomelabState, StateSnapshot};
 
@@ -184,7 +193,7 @@ fn foreign_resources_are_never_touched() {
         target: target("elsewhere.example.com", None),
         app: AccessApp {
             name: "Handmade".into(),
-            allowed_emails: Default::default(),
+            allowed_emails: BTreeSet::default(),
         },
         managed: false,
     });
@@ -234,7 +243,6 @@ fn seats_of_disabled_unknown_and_inactive_users_are_reclaimed() {
         ],
         now,
     );
-    use SeatRevocationReason::*;
     let result: Vec<_> = revocations
         .iter()
         .map(|r| (r.email.as_str(), r.reason))

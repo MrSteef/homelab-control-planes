@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{DomainSet, Id};
 
 /// `data/system.json`
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemFile {
     pub schema_version: u32,
     pub domains: Domains,
@@ -15,11 +15,13 @@ pub struct SystemFile {
 }
 
 impl SystemFile {
+    #[must_use]
     pub fn service(&self, service: CoreService) -> Option<&DomainSet> {
         self.domains.services.get(&service)
     }
 
     /// `https://<domains.services.identity.canonical>`
+    #[must_use]
     pub fn oidc_issuer(&self) -> Option<String> {
         self.service(CoreService::Identity)
             .map(|domains| format!("https://{}", domains.canonical))
@@ -67,11 +69,13 @@ impl CoreService {
     ];
 
     /// `git`, `vault` and `ntfy` are never exposed through Cloudflare.
-    pub fn is_internal_only(self) -> bool {
+    #[must_use]
+    pub const fn is_internal_only(self) -> bool {
         matches!(self, Self::Git | Self::Vault | Self::Ntfy)
     }
 
-    pub fn as_str(self) -> &'static str {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Settings => "settings",
             Self::AppStore => "app_store",
@@ -128,6 +132,10 @@ pub struct Maintenance {
     pub presence_history_retention_days: Option<u32>,
 }
 
-fn default_presence_retention() -> Option<u32> {
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "serde needs the type of the field"
+)]
+const fn default_presence_retention() -> Option<u32> {
     Some(365)
 }

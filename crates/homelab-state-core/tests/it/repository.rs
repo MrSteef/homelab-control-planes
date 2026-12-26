@@ -1,4 +1,4 @@
-//! Locking, ETags, commits, the activity log and reverts, against real
+//! Locking, `ETags`, commits, the activity log and reverts, against real
 //! repositories.
 
 use std::{
@@ -18,11 +18,13 @@ use homelab_state_core::{
 
 use crate::support::{app, git, id, meta, open, seed};
 
+const ROUNDS: u8 = 5;
+
 fn user(name: &str) -> EntityKey {
     EntityKey::User(id(name))
 }
 
-fn log_for(viewer: LogViewer) -> LogQuery {
+const fn log_for(viewer: LogViewer) -> LogQuery {
     LogQuery {
         viewer,
         skip: 0,
@@ -196,7 +198,7 @@ async fn non_admin_log_is_filtered_and_has_no_client_ip() {
     assert_eq!(page[0].summary, "Change 0");
     // A prefix of another ID is not a match.
     let log = repo.log(&log_for(LogViewer::User(id("mo")))).await.unwrap();
-    assert!(log.is_empty());
+    assert_eq!(log, Vec::new());
 
     let admin = repo.log(&log_for(LogViewer::Admin)).await.unwrap();
     assert_eq!(admin.len(), 6);
@@ -276,7 +278,6 @@ async fn concurrent_writes_to_different_files_never_conflict() {
         EntityKey::AppsProfile(id("developer")),
         EntityKey::Project(id("mail-guard")),
     ];
-    const ROUNDS: usize = 5;
     for round in 0..ROUNDS {
         // All forms are rendered from the same snapshot, then submitted at once.
         let form = open(dir.path()).await.read_snapshot().await.unwrap();
@@ -300,7 +301,7 @@ async fn concurrent_writes_to_different_files_never_conflict() {
                         }
                         EntityKey::SettingsUser(id) => {
                             let user = state.settings.users.get_mut(id).unwrap();
-                            user.overrides.ui_scale = Some(1.0 + round as f64 * 0.25);
+                            user.overrides.ui_scale = Some(f64::from(round).mul_add(0.25, 1.0));
                         }
                         EntityKey::AppsProfile(id) => {
                             state.apps.profiles.get_mut(id).unwrap().display_name = label;
@@ -308,7 +309,7 @@ async fn concurrent_writes_to_different_files_never_conflict() {
                         EntityKey::Project(id) => {
                             state.projects.projects.get_mut(id).unwrap().description = label;
                         }
-                        _ => unreachable!(),
+                        _ => panic!("not one of the test's entities"),
                     }
                     Ok(())
                 };
@@ -323,7 +324,10 @@ async fn concurrent_writes_to_different_files_never_conflict() {
     let head = git(dir.path(), &["rev-parse", "HEAD"]);
     assert_clean_at(dir.path(), &head);
     let count = git(dir.path(), &["rev-list", "--count", "HEAD"]);
-    assert_eq!(count, (1 + ROUNDS * entities.len()).to_string());
+    assert_eq!(
+        count,
+        (1 + usize::from(ROUNDS) * entities.len()).to_string()
+    );
 }
 
 const CHILD_REPO: &str = "HOMELAB_TEST_CHILD_REPO";
@@ -341,7 +345,7 @@ async fn child_writer() {
         "access" => user("mom"),
         "apps" => EntityKey::AppsProfile(id("family")),
         "projects" => EntityKey::Project(id("mail-guard")),
-        _ => unreachable!(),
+        _ => panic!("not one of the test's entities"),
     };
     for number in 0..CHILD_WRITES {
         let form = repo.read_snapshot().await.unwrap();
@@ -360,7 +364,7 @@ async fn child_writer() {
                     EntityKey::Project(id) => {
                         state.projects.projects.get_mut(id).unwrap().display_name = label;
                     }
-                    _ => unreachable!(),
+                    _ => panic!("not one of the test's entities"),
                 }
                 Ok(())
             },
@@ -376,7 +380,7 @@ async fn child_writer() {
 }
 
 /// One process per control plane, each writing its own file and always sending
-/// ETags. None may see a conflict, and no commit may be lost.
+/// `ETags`. None may see a conflict, and no commit may be lost.
 #[test]
 fn separate_processes_write_without_false_conflicts() {
     let dir = seed();
@@ -623,7 +627,7 @@ async fn clean_revert_is_validated_and_audited() {
 
     // Abbreviated SHAs work; the original's targets carry over.
     let result = repo
-        .revert(&sha[..10], meta("stefan", &[], "Undo rename"))
+        .revert(sha.get(..10).unwrap(), meta("stefan", &[], "Undo rename"))
         .await
         .unwrap();
     let state = &result.snapshot.state;

@@ -79,6 +79,8 @@ fn assert_unparsable(file: StateFile, edit: impl FnOnce(&mut Value)) {
 
 use StateFile::{Access, Apps, Projects, Settings, System};
 
+const MAIL_SERVICE: &str = "/projects/home-dashboard/internal_bindings/mail_service";
+
 fn domains(canonical: &str, additional: &[&str]) -> Value {
     json!({ "canonical": canonical, "additional": additional })
 }
@@ -540,7 +542,6 @@ fn project_constraints() {
         Access,
         set("/users/mom/features/projects", json!(false)),
     );
-    const MAIL_SERVICE: &str = "/projects/home-dashboard/internal_bindings/mail_service";
     assert_violates(UnknownUser, Projects, set(MAIL_SERVICE, json!("ghost")));
     assert_violates(
         MailServiceWithoutEmailSync,

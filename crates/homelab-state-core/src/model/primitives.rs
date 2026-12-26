@@ -17,14 +17,16 @@ pub struct InvalidId(pub String);
 pub struct Id(String);
 
 impl Id {
+    /// # Errors
+    ///
+    /// If `value` does not match the pattern.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidId> {
         let value = value.into();
-        let bytes = value.as_bytes();
-        let valid = (1..=32).contains(&bytes.len())
-            && bytes[0].is_ascii_lowercase()
-            && bytes
-                .iter()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
+        let valid = value.len() <= 32
+            && value.starts_with(|c: char| c.is_ascii_lowercase())
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
         if valid {
             Ok(Self(value))
         } else {
@@ -32,10 +34,12 @@ impl Id {
         }
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
+    #[must_use]
     pub fn is_reserved(&self) -> bool {
         RESERVED_IDS.contains(&self.as_str())
     }
@@ -87,6 +91,7 @@ impl DomainSet {
 
     /// Treating `self` as `domains.zones`, returns the most specific zone that
     /// `host` equals or is a subdomain of.
+    #[must_use]
     pub fn zone_for(&self, host: &str) -> Option<&str> {
         self.iter()
             .filter(|zone| {
@@ -101,6 +106,7 @@ impl DomainSet {
 
 /// Lowercase FQDN: at least two LDH labels, and a non-numeric last label (so
 /// that IPv4 addresses are not mistaken for hostnames).
+#[must_use]
 pub fn is_fqdn(host: &str) -> bool {
     let labels: Vec<&str> = host.split('.').collect();
     host.len() <= 253
