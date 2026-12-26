@@ -274,7 +274,7 @@ fn system_constraints() {
     }
     assert_violates(MissingService, System, remove("/domains/services/ntfy"));
 
-    // Absent means the documented default; null means forever.
+    // Absent and null both mean forever, and are the same state.
     let state = load_with(
         System,
         remove("/maintenance/presence_history_retention_days"),
@@ -282,15 +282,9 @@ fn system_constraints() {
     .unwrap();
     assert_eq!(
         state.system.maintenance.presence_history_retention_days,
-        Some(365)
-    );
-    assert_eq!(
-        fixture_state()
-            .system
-            .maintenance
-            .presence_history_retention_days,
         None
     );
+    assert_eq!(state, fixture_state());
     assert_eq!(state.system.oidc_issuer().unwrap(), "https://id.family.com");
 }
 

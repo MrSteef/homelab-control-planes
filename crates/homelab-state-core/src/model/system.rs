@@ -127,15 +127,6 @@ pub struct Maintenance {
     pub vault_zip_max_age_days: u32,
     pub ai_idle_index_delay_seconds: u32,
     pub nix_gc_older_than_days: u32,
-    /// `null` keeps history forever; an absent key means the default of 365.
-    #[serde(default = "default_presence_retention")]
+    /// `null` and an absent key both keep history forever.
     pub presence_history_retention_days: Option<u32>,
-}
-
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "serde needs the type of the field"
-)]
-const fn default_presence_retention() -> Option<u32> {
-    Some(365)
 }
