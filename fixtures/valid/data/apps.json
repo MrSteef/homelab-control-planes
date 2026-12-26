@@ -1,0 +1,53 @@
+{
+  "default_profile": "family",
+  "profiles": {
+    "developer": {
+      "display_name": "Developer Workstation",
+      "packages": [
+        "alacritty",
+        "firefox",
+        "git",
+        "vlc",
+        "vscode"
+      ]
+    },
+    "family": {
+      "display_name": "Family Essentials",
+      "packages": [
+        "firefox",
+        "libreoffice",
+        "vlc"
+      ]
+    }
+  },
+  "schema_version": 1,
+  "users": {
+    "mom": {
+      "add": [
+        "gimp"
+      ],
+      "base_packages": [
+        "firefox",
+        "libreoffice",
+        "vlc"
+      ],
+      "profile": "family",
+      "remove": []
+    },
+    "stefan": {
+      "add": [
+        "kdePackages.kdenlive"
+      ],
+      "base_packages": [
+        "alacritty",
+        "firefox",
+        "git",
+        "vlc"
+      ],
+      "profile": "developer",
+      "remove": [
+        "vlc"
+      ]
+    }
+  }
+}

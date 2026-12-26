@@ -90,7 +90,7 @@ pub enum DeviceRole {
   },
   "auth": {
     "cloudflare_team_domain": "your-team.cloudflareaccess.com",
-    "cloudflare_tunnel_id": "00000000-0000-0000-0000-000000000000",
+    "cloudflare_tunnel_id": "3f2b8c1e-5d47-4a96-8e0b-7c9d1f6a2b34",
     "inactive_seat_reclaim_days": 60
   },
   "devices": {
@@ -129,7 +129,7 @@ pub enum DeviceRole {
 * `auth.cloudflare_tunnel_id` MUST be a valid UUID v4; tunnel-owned DNS CNAMEs target `<cloudflare_tunnel_id>.cfargotunnel.com`.
 * `auth.inactive_seat_reclaim_days >= 7`.
 * `maintenance.vault_zip_max_age_days >= 1`, `ai_idle_index_delay_seconds >= 1`, `nix_gc_older_than_days >= 1`.
-* `maintenance.presence_history_retention_days`: `null` (keep forever) or integer `>= 1` (default `365`).
+* `maintenance.presence_history_retention_days`: integer `>= 1`, or `null` to keep history forever. An absent key means the same as `null`. New installations start with `365`; readers MUST NOT assume `365` when the value is missing.
 * Services `git`, `vault`, and `ntfy` are internal-only (Split-Horizon LAN + Tailscale; never exposed via Cloudflare Tunnel). All other core services are reachable on both Split-Horizon LAN and Cloudflare Access.
 
 ---

@@ -1,0 +1,102 @@
+{
+  "auth": {
+    "cloudflare_team_domain": "your-team.cloudflareaccess.com",
+    "cloudflare_tunnel_id": "3f2b8c1e-5d47-4a96-8e0b-7c9d1f6a2b34",
+    "inactive_seat_reclaim_days": 60
+  },
+  "devices": {
+    "chromebook-livingroom": {
+      "display_name": "Living Room Chromebook",
+      "role": "chromebook",
+      "tailscale_hostname": "chromebook-livingroom"
+    },
+    "desktop-nixos": {
+      "display_name": "Stefan Desktop",
+      "lan_ip": "192.168.1.51",
+      "role": "workstation",
+      "tailscale_hostname": "desktop-nixos"
+    },
+    "laptop-brother": {
+      "display_name": "Brother's Laptop",
+      "lan_ip": null,
+      "role": "workstation",
+      "tailscale_hostname": "laptop-brother"
+    },
+    "server": {
+      "display_name": "Home Server",
+      "lan_ip": "192.168.1.50",
+      "role": "server",
+      "tailscale_hostname": "server"
+    }
+  },
+  "domains": {
+    "services": {
+      "ai": {
+        "additional": [
+          "ai.me.com"
+        ],
+        "canonical": "ai.family.com"
+      },
+      "app_store": {
+        "additional": [],
+        "canonical": "app-store.family.com"
+      },
+      "code": {
+        "additional": [],
+        "canonical": "code.family.com"
+      },
+      "desktop": {
+        "additional": [],
+        "canonical": "desktop.family.com"
+      },
+      "git": {
+        "additional": [],
+        "canonical": "git.family.com"
+      },
+      "identity": {
+        "additional": [],
+        "canonical": "id.family.com"
+      },
+      "nas": {
+        "additional": [],
+        "canonical": "nas.family.com"
+      },
+      "ntfy": {
+        "additional": [],
+        "canonical": "ntfy.family.com"
+      },
+      "photos": {
+        "additional": [],
+        "canonical": "photos.family.com"
+      },
+      "projects": {
+        "additional": [],
+        "canonical": "projects.family.com"
+      },
+      "settings": {
+        "additional": [
+          "settings.me.com"
+        ],
+        "canonical": "settings.family.com"
+      },
+      "vault": {
+        "additional": [],
+        "canonical": "vault.family.com"
+      }
+    },
+    "zones": {
+      "additional": [
+        "me.com",
+        "stefanveltmaat.com"
+      ],
+      "canonical": "family.com"
+    }
+  },
+  "maintenance": {
+    "ai_idle_index_delay_seconds": 120,
+    "nix_gc_older_than_days": 30,
+    "presence_history_retention_days": null,
+    "vault_zip_max_age_days": 45
+  },
+  "schema_version": 1
+}
