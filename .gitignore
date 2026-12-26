@@ -1,0 +1,22 @@
+# Rust
+/target/
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+
+# Local dev state, SQLite, and secrets
+.env
+.env.*
+!.env.example
+.dev-secrets.json
+dev-state/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Cloudflare Tunnel credentials
+cloudflared-dev.yml
+cert.pem
+*-tunnel.json
