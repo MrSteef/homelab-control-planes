@@ -1,0 +1,183 @@
+{
+  "groups": {
+    "family": {
+      "display_name": "Family",
+      "home_sensors_mcp": true,
+      "shared_ai_index": true,
+      "shared_nas": true
+    },
+    "friends": {
+      "display_name": "Friends",
+      "home_sensors_mcp": false,
+      "shared_ai_index": false,
+      "shared_nas": false
+    },
+    "media": {
+      "display_name": "Media Library",
+      "home_sensors_mcp": false,
+      "shared_ai_index": false,
+      "shared_nas": true
+    }
+  },
+  "schema_version": 1,
+  "users": {
+    "brother": {
+      "display_name": "Brother",
+      "ecosystem_roles": {},
+      "email": "brother@family.com",
+      "enabled": true,
+      "features": {
+        "ai_chat": true,
+        "ai_personal_index": false,
+        "ai_shared_index": false,
+        "chromebook": false,
+        "email_sync": true,
+        "nas": true,
+        "photos": true,
+        "projects": true,
+        "vaultwarden": false,
+        "web_desktop": true
+      },
+      "groups": [
+        "family",
+        "friends"
+      ],
+      "inboxes": [
+        {
+          "address": "brother@example.net",
+          "enabled": false,
+          "id": "hosting",
+          "label": "Web Host",
+          "provider": {
+            "host": "imap.example.net",
+            "port": 993,
+            "type": "imap",
+            "username": "brother@example.net"
+          }
+        }
+      ],
+      "role": "user",
+      "shared_nas_access": {
+        "family": "read_only"
+      }
+    },
+    "grandpa": {
+      "display_name": "Grandpa",
+      "ecosystem_roles": {},
+      "email": "grandpa@family.com",
+      "enabled": false,
+      "features": {
+        "ai_chat": false,
+        "ai_personal_index": false,
+        "ai_shared_index": false,
+        "chromebook": true,
+        "email_sync": false,
+        "nas": false,
+        "photos": true,
+        "projects": false,
+        "vaultwarden": false,
+        "web_desktop": false
+      },
+      "groups": [
+        "family"
+      ],
+      "inboxes": [],
+      "role": "user",
+      "shared_nas_access": {}
+    },
+    "mom": {
+      "display_name": "Mom",
+      "ecosystem_roles": {
+        "home-dashboard": [
+          "viewer"
+        ]
+      },
+      "email": "mom@family.com",
+      "enabled": true,
+      "features": {
+        "ai_chat": true,
+        "ai_personal_index": false,
+        "ai_shared_index": true,
+        "chromebook": true,
+        "email_sync": true,
+        "nas": true,
+        "photos": true,
+        "projects": true,
+        "vaultwarden": true,
+        "web_desktop": true
+      },
+      "groups": [
+        "family",
+        "media"
+      ],
+      "inboxes": [
+        {
+          "address": "mom.garden@gmail.com",
+          "enabled": true,
+          "id": "gmail",
+          "label": "Gmail",
+          "provider": {
+            "type": "gmail"
+          }
+        }
+      ],
+      "role": "user",
+      "shared_nas_access": {
+        "family": "read_write",
+        "media": "read_only"
+      }
+    },
+    "stefan": {
+      "display_name": "Stefan",
+      "ecosystem_roles": {
+        "home-dashboard": [
+          "editor",
+          "viewer"
+        ]
+      },
+      "email": "stefan@family.com",
+      "enabled": true,
+      "features": {
+        "ai_chat": true,
+        "ai_personal_index": true,
+        "ai_shared_index": true,
+        "chromebook": true,
+        "email_sync": true,
+        "nas": true,
+        "photos": true,
+        "projects": true,
+        "vaultwarden": true,
+        "web_desktop": true
+      },
+      "groups": [
+        "family",
+        "media"
+      ],
+      "inboxes": [
+        {
+          "address": "stefan@family.com",
+          "enabled": true,
+          "id": "personal",
+          "label": "Personal Proton",
+          "provider": {
+            "type": "proton_bridge"
+          }
+        },
+        {
+          "address": "stefan@student.example.edu",
+          "enabled": true,
+          "id": "uni",
+          "label": "University",
+          "provider": {
+            "type": "outlook"
+          }
+        }
+      ],
+      "role": "admin",
+      "shared_nas_access": {
+        "family": "read_write",
+        "media": "read_write"
+      }
+    }
+  }
+}

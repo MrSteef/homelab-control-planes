@@ -1,0 +1,215 @@
+{
+  "projects": {
+    "family-recipes": {
+      "description": "Recipe collection, not launched yet",
+      "display_name": "Family Recipes",
+      "kind": "wordpress",
+      "owner": "mom",
+      "php_version": "8.3",
+      "production": {
+        "state": "initial"
+      },
+      "protect_wp_admin": false,
+      "staging": {
+        "domains": {
+          "additional": [],
+          "canonical": "staging.recipes.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [
+            "family"
+          ],
+          "allowed_users": [
+            "brother"
+          ],
+          "type": "internal_only"
+        },
+        "state": "disabled"
+      }
+    },
+    "game-stats": {
+      "description": "Leaderboards for game night",
+      "display_name": "Game Stats",
+      "ecosystem_roles": [],
+      "internal_bindings": {
+        "llm_access": false,
+        "mail_service": null,
+        "persistent_data": false
+      },
+      "kind": "git_app",
+      "owner": "brother",
+      "production": {
+        "branch": "main",
+        "domains": {
+          "additional": [],
+          "canonical": "game-stats.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [
+            "friends"
+          ],
+          "allowed_users": [
+            "brother"
+          ],
+          "type": "cloudflare_protected"
+        },
+        "state": "disabled"
+      },
+      "repo": {
+        "github": {
+          "branches": [
+            "main",
+            "develop"
+          ],
+          "owner": "brother-example",
+          "repo": "game-stats",
+          "visibility": "private"
+        },
+        "mode": "github_primary",
+        "repo": "brother/game-stats"
+      },
+      "staging": {
+        "state": "initial"
+      }
+    },
+    "home-dashboard": {
+      "description": "Shared family dashboard",
+      "display_name": "Home Dashboard",
+      "ecosystem_roles": [
+        "editor",
+        "viewer"
+      ],
+      "internal_bindings": {
+        "llm_access": false,
+        "mail_service": null,
+        "persistent_data": true
+      },
+      "kind": "git_app",
+      "owner": "stefan",
+      "production": {
+        "branch": "main",
+        "domains": {
+          "additional": [
+            "dashboard.me.com"
+          ],
+          "canonical": "dashboard.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [
+            "family"
+          ],
+          "allowed_users": [],
+          "type": "cloudflare_protected"
+        },
+        "state": "enabled"
+      },
+      "repo": {
+        "github_push_mirror": null,
+        "mode": "forgejo_primary",
+        "repo": "stefan/home-dashboard"
+      },
+      "staging": {
+        "branch": "develop",
+        "domains": {
+          "additional": [],
+          "canonical": "dashboard-staging.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [
+            "family"
+          ],
+          "allowed_users": [],
+          "type": "internal_only"
+        },
+        "state": "disabled"
+      }
+    },
+    "mail-guard": {
+      "description": "Alias sender tracker and local AI spam triage",
+      "display_name": "Mail Guard",
+      "ecosystem_roles": [],
+      "internal_bindings": {
+        "llm_access": true,
+        "mail_service": "stefan",
+        "persistent_data": true
+      },
+      "kind": "git_app",
+      "owner": "stefan",
+      "production": {
+        "branch": "main",
+        "domains": {
+          "additional": [],
+          "canonical": "mail.stefanveltmaat.com"
+        },
+        "exposure": {
+          "allowed_groups": [],
+          "allowed_users": [
+            "stefan"
+          ],
+          "type": "cloudflare_protected"
+        },
+        "state": "enabled"
+      },
+      "repo": {
+        "github_push_mirror": {
+          "branches": [
+            "main"
+          ],
+          "owner": "stefan-example",
+          "repo": "mail-guard",
+          "visibility": "public"
+        },
+        "mode": "forgejo_primary",
+        "repo": "stefan/mail-guard"
+      },
+      "staging": {
+        "branch": "staging",
+        "domains": {
+          "additional": [],
+          "canonical": "mail-guard-staging.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [],
+          "allowed_users": [
+            "stefan"
+          ],
+          "type": "internal_only"
+        },
+        "state": "enabled"
+      }
+    },
+    "moms-garden-blog": {
+      "description": "Mom's gardening blog",
+      "display_name": "Garden Blog",
+      "kind": "wordpress",
+      "owner": "mom",
+      "php_version": "8.3",
+      "production": {
+        "domains": {
+          "additional": [],
+          "canonical": "garden.family.com"
+        },
+        "exposure": {
+          "type": "cloudflare_public"
+        },
+        "state": "enabled"
+      },
+      "protect_wp_admin": true,
+      "staging": {
+        "domains": {
+          "additional": [],
+          "canonical": "garden-staging.family.com"
+        },
+        "exposure": {
+          "allowed_groups": [
+            "family"
+          ],
+          "allowed_users": [],
+          "type": "cloudflare_protected"
+        },
+        "state": "enabled"
+      }
+    }
+  },
+  "schema_version": 1
+}

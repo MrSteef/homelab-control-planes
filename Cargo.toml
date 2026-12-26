@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/homelab-state-core",
+    "crates/homelab-auth",
+    "crates/homelab-adapters",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# `std::fs::File::lock` / `lock_shared` (OS flock) were stabilised in 1.89.
+rust-version = "1.89"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+homelab-state-core = { path = "crates/homelab-state-core" }
+
+# Async runtime
+async-trait = "0.1.92"
+tokio = { version = "1.55.0", default-features = false }
+
+# Serialization and types
+chrono-tz = "0.10.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+uuid = "1.30.0"
+
+# Crypto and auth
+aws-lc-rs = "1.20.0"
+hex = "0.4.3"
+http = "1.6.0"
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+pem = "4.0.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+secrecy = "0.10.3"
+sha2 = "0.11.3"
+
+# Errors, logging, files
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+tracing = "0.1.45"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

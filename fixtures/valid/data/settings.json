@@ -1,0 +1,59 @@
+{
+  "default_profile": "family",
+  "profiles": {
+    "family": {
+      "display_name": "Family Standard",
+      "values": {
+        "browser": "firefox",
+        "keyboard_layout": "us",
+        "language": "nl_NL",
+        "theme": "dark",
+        "timezone": "Europe/Amsterdam",
+        "ui_scale": 1.0
+      }
+    },
+    "large-text": {
+      "display_name": "Large Text",
+      "values": {
+        "browser": "chromium",
+        "keyboard_layout": "us-intl",
+        "language": "nl_NL",
+        "theme": "light",
+        "timezone": "Europe/Amsterdam",
+        "ui_scale": 1.5
+      }
+    }
+  },
+  "schema_version": 1,
+  "users": {
+    "mom": {
+      "base": {
+        "browser": "chromium",
+        "keyboard_layout": "us-intl",
+        "language": "nl_NL",
+        "theme": "light",
+        "timezone": "Europe/Amsterdam",
+        "ui_scale": 1.25
+      },
+      "overrides": {
+        "theme": "system"
+      },
+      "profile": "large-text"
+    },
+    "stefan": {
+      "base": {
+        "browser": "firefox",
+        "keyboard_layout": "us",
+        "language": "nl_NL",
+        "theme": "dark",
+        "timezone": "Europe/Amsterdam",
+        "ui_scale": 1.0
+      },
+      "overrides": {
+        "language": "en_US",
+        "ui_scale": 1.1
+      },
+      "profile": "family"
+    }
+  }
+}
