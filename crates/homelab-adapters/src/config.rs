@@ -18,6 +18,15 @@ pub enum SelectorError {
         value: String,
         expected: &'static str,
     },
+    /// The NixOS parts arrive in a later milestone.
+    #[error("{variable}={value} is not available in this version yet (use {instead})")]
+    Unavailable {
+        variable: &'static str,
+        value: &'static str,
+        instead: &'static str,
+    },
+    #[error("the adapter could not be created: {0}")]
+    Setup(String),
 }
 
 macro_rules! selector {

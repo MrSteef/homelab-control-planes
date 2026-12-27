@@ -1,8 +1,8 @@
 //! Everything outside the state repository that a control plane talks to.
 //!
 //! Each external system sits behind an async trait, chosen by an `ADAPTER_*`
-//! environment variable (see [`config`]). This crate holds the traits and
-//! implementations that need no homelab: mock, dry-run, static and dev.
+//! environment variable (see [`config`]). The live NixOS implementations follow in
+//! a later milestone; the others are here.
 
 pub mod catalog;
 pub mod cloudflare;
@@ -14,7 +14,7 @@ pub mod projects;
 pub mod secrets;
 
 pub use catalog::{PackageCatalogAdapter, StaticPackageCatalog};
-pub use cloudflare::{CloudflareAdapter, DryRunCloudflareAdapter};
+pub use cloudflare::{CloudflareAdapter, DryRunCloudflareAdapter, LiveCloudflareAdapter};
 pub use deploy::{DeployAdapter, MockDeployAdapter};
 pub use health::{FleetHealthAdapter, MockFleetHealthAdapter};
 pub use projects::{MockProjectProvisioner, ProjectProvisionerAdapter};

@@ -22,6 +22,7 @@ async-trait = "0.1.92"
 tokio = { version = "1.55.0", default-features = false }
 
 # Serialization and types
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
 chrono-tz = "0.10.4"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -41,6 +42,9 @@ sha2 = "0.11.3"
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 tracing = "0.1.45"
+
+# Tests
+wiremock = "0.6.5"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
