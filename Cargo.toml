@@ -4,6 +4,7 @@ members = [
     "crates/homelab-state-core",
     "crates/homelab-auth",
     "crates/homelab-adapters",
+    "apps/presence",
 ]
 
 [workspace.package]
@@ -15,10 +16,14 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
+homelab-adapters = { path = "crates/homelab-adapters" }
+homelab-auth = { path = "crates/homelab-auth" }
 homelab-state-core = { path = "crates/homelab-state-core" }
 
-# Async runtime
+# Async runtime and web
 async-trait = "0.1.92"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "macros", "runtime-tokio", "sqlite"] }
 tokio = { version = "1.55.0", default-features = false }
 
 # Serialization and types
@@ -37,13 +42,16 @@ pem = "4.0.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
 secrecy = "0.10.3"
 sha2 = "0.11.3"
+subtle = "2.6.1"
 
 # Errors, logging, files
-tempfile = "3.27.0"
 thiserror = "2.0.24"
 tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt"] }
 
 # Tests
+tempfile = "3.27.0"
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
 wiremock = "0.6.5"
 
 [workspace.lints.rust]

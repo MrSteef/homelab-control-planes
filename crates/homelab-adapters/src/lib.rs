@@ -9,6 +9,7 @@ pub mod cloudflare;
 pub mod config;
 pub mod deploy;
 pub mod health;
+pub mod presence;
 pub mod progress;
 pub mod projects;
 pub mod secrets;
@@ -17,6 +18,7 @@ pub use catalog::{PackageCatalogAdapter, StaticPackageCatalog};
 pub use cloudflare::{CloudflareAdapter, DryRunCloudflareAdapter, LiveCloudflareAdapter};
 pub use deploy::{DeployAdapter, MockDeployAdapter};
 pub use health::{FleetHealthAdapter, MockFleetHealthAdapter};
+pub use presence::{HttpPresenceClient, PresenceAdapter};
 pub use projects::{MockProjectProvisioner, ProjectProvisionerAdapter};
 pub use secrets::{DevSecretsAdapter, SecretsAdapter};
 
