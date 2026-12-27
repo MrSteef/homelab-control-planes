@@ -11,9 +11,10 @@ use std::{
 
 use crate::{
     canonical::write_atomic,
+    diff::FileDiff,
     entity::{EntityEtag, EntityKey, TargetEntity, absent_etag, compute_etags},
     error::StateError,
-    git::{AppInfo, CommitMeta, Git, LogEntry, LogQuery, Signature, commit_message},
+    git::{AppInfo, CommitMeta, Git, LogEntry, LogQuery, LogViewer, Signature, commit_message},
     model::User,
     state::{HomelabState, StateFile},
 };
@@ -248,6 +249,16 @@ impl StateRepo {
     /// If `git log` fails.
     pub async fn log(&self, query: &LogQuery) -> Result<Vec<LogEntry>, StateError> {
         self.inner.git.log(query).await
+    }
+
+    /// What one commit changed. Files without a visible change are left out.
+    ///
+    /// # Errors
+    ///
+    /// [`StateError::UnknownCommit`], also if `viewer` is a user that the
+    /// commit does not target; or a Git failure.
+    pub async fn diff(&self, viewer: &LogViewer, sha: &str) -> Result<Vec<FileDiff>, StateError> {
+        self.inner.git.diff(viewer, sha).await
     }
 }
 

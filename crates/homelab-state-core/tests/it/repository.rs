@@ -9,7 +9,7 @@ use std::{
 };
 
 use homelab_state_core::{
-    CommitMeta, EntityKey, LogQuery, LogViewer, Rule, StateError, StateFile, StateRepo,
+    CommitMeta, EntityKey, LogFilter, LogQuery, LogViewer, Rule, StateError, StateFile, StateRepo,
     StateRepoConfig,
     cascade::CascadeMode,
     model::{SettingValue, Theme, UserRole},
@@ -24,9 +24,10 @@ fn user(name: &str) -> EntityKey {
     EntityKey::User(id(name))
 }
 
-const fn log_for(viewer: LogViewer) -> LogQuery {
+fn log_for(viewer: LogViewer) -> LogQuery {
     LogQuery {
         viewer,
+        filter: LogFilter::default(),
         skip: 0,
         limit: 100,
     }
@@ -189,9 +190,9 @@ async fn non_admin_log_is_filtered_and_has_no_client_ip() {
 
     let page = repo
         .log(&LogQuery {
-            viewer: mom,
             skip: 1,
             limit: 1,
+            ..log_for(mom)
         })
         .await
         .unwrap();
@@ -203,6 +204,115 @@ async fn non_admin_log_is_filtered_and_has_no_client_ip() {
     let admin = repo.log(&log_for(LogViewer::Admin)).await.unwrap();
     assert_eq!(admin.len(), 6);
     assert_eq!(admin[1].client_ip.as_deref(), Some("203.0.113.7"));
+}
+
+#[tokio::test]
+async fn admins_can_filter_the_log() {
+    let dir = seed();
+    let repo = open(dir.path()).await;
+    rename(&repo, "mom", "Mother").await;
+    rename(&repo, "brother", "Bro").await;
+    let found = async |viewer: LogViewer, filter: LogFilter| -> Vec<String> {
+        let query = LogQuery {
+            filter,
+            ..log_for(viewer)
+        };
+        let log = repo.log(&query).await.unwrap();
+        log.into_iter().map(|entry| entry.summary).collect()
+    };
+    let (mother, bro) = ("Rename mom to Mother", "Rename brother to Bro");
+    let filters = [
+        (
+            LogFilter {
+                target: Some("user:mom".into()),
+                ..LogFilter::default()
+            },
+            vec![mother],
+        ),
+        (
+            LogFilter {
+                initiated_by: Some("stefan".into()),
+                text: Some("rename BRO".into()),
+                ..LogFilter::default()
+            },
+            vec![bro],
+        ),
+        (
+            LogFilter {
+                initiated_by: Some("mom".into()),
+                ..LogFilter::default()
+            },
+            vec![],
+        ),
+        (
+            LogFilter {
+                since: Some(0),
+                until: Some(1),
+                ..LogFilter::default()
+            },
+            vec![],
+        ),
+    ];
+    for (filter, expected) in filters {
+        assert_eq!(found(LogViewer::Admin, filter).await, expected);
+    }
+    // A filter never widens what a user sees.
+    let filter = LogFilter {
+        target: Some("user:brother".into()),
+        ..LogFilter::default()
+    };
+    let mom = LogViewer::User(id("mom"));
+    assert_eq!(found(mom, filter).await, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn diffs_show_users_only_their_own_entries() {
+    let dir = seed();
+    let repo = open(dir.path()).await;
+    let change = repo
+        .mutate(
+            None,
+            |state, _| {
+                for who in ["mom", "stefan"] {
+                    let user = state.access.users.get_mut(who).unwrap();
+                    user.features.photos = !user.features.photos;
+                }
+                state.system.maintenance.nix_gc_older_than_days = 7;
+                Ok(())
+            },
+            meta("stefan", &[user("mom"), user("stefan")], "Toggle photos"),
+        )
+        .await
+        .unwrap();
+    let sha = change.commit.unwrap();
+
+    let paths = async |viewer: LogViewer| -> Vec<String> {
+        let diff = repo.diff(&viewer, &sha).await.unwrap();
+        let changes = diff.iter().flat_map(|file| &file.changes);
+        changes.map(|change| change.path.join(".")).collect()
+    };
+    let mom = LogViewer::User(id("mom"));
+    assert_eq!(paths(mom.clone()).await, ["users.mom.features.photos"]);
+    assert_eq!(
+        paths(LogViewer::Admin).await,
+        [
+            "maintenance.nix_gc_older_than_days",
+            "users.mom.features.photos",
+            "users.stefan.features.photos",
+        ]
+    );
+    let brother = LogViewer::User(id("brother"));
+    let hidden = repo.diff(&brother, &sha).await;
+    assert!(
+        matches!(hidden, Err(StateError::UnknownCommit(_))),
+        "{hidden:?}"
+    );
+
+    // The first commit has no parent: everything is new.
+    let first = git(dir.path(), &["rev-list", "--max-parents=0", "HEAD"]);
+    let diff = repo.diff(&LogViewer::Admin, &first).await.unwrap();
+    assert_eq!(diff.len(), 5);
+    assert_eq!(diff[0].changes[0].before, None);
 }
 
 #[tokio::test]
