@@ -11,12 +11,15 @@ use std::{
 };
 
 use serde::Serialize;
+use serde_json::Value;
 use tokio::{io::AsyncWriteExt, process::Command};
 
 use crate::{
+    diff::{self, FileDiff},
     entity::TargetEntity,
     error::StateError,
     model::{Id, User},
+    state::StateFile,
 };
 
 const PUSH_TIMEOUT: Duration = Duration::from_secs(30);
@@ -69,8 +72,41 @@ pub enum LogViewer {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogQuery {
     pub viewer: LogViewer,
+    pub filter: LogFilter,
     pub skip: usize,
     pub limit: usize,
+}
+
+/// Conditions that all have to match; `None` matches everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LogFilter {
+    /// A `Target-Entity`, such as `user:mom`.
+    pub target: Option<String>,
+    pub initiated_by: Option<String>,
+    /// Part of the summary, in any case.
+    pub text: Option<String>,
+    /// Unix seconds, inclusive.
+    pub since: Option<i64>,
+    /// Unix seconds, exclusive.
+    pub until: Option<i64>,
+}
+
+impl LogFilter {
+    fn matches(&self, entry: &LogEntry) -> bool {
+        self.target
+            .as_ref()
+            .is_none_or(|target| entry.targets.contains(target))
+            && self
+                .initiated_by
+                .as_ref()
+                .is_none_or(|by| entry.initiated_by.as_ref() == Some(by))
+            && self.text.as_ref().is_none_or(|text| {
+                let summary = entry.summary.to_lowercase();
+                summary.contains(&text.to_lowercase())
+            })
+            && self.since.is_none_or(|since| entry.committed_at >= since)
+            && self.until.is_none_or(|until| entry.committed_at < until)
+    }
 }
 
 /// One commit. Trailer fields are `None` for commits made outside the control
@@ -238,6 +274,23 @@ fn parse_log(output: &str) -> Vec<LogEntry> {
         .collect()
 }
 
+fn own_target(id: &Id) -> String {
+    TargetEntity::user(id).to_string()
+}
+
+/// Redacts `entry` for `viewer`; `None` if they may not see it at all.
+fn visible_to(viewer: &LogViewer, entry: LogEntry) -> Option<LogEntry> {
+    let LogViewer::User(id) = viewer else {
+        return Some(entry);
+    };
+    let own = own_target(id);
+    entry.targets.contains(&own).then(|| LogEntry {
+        client_ip: None,
+        targets: vec![own],
+        ..entry
+    })
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Git {
     root: PathBuf,
@@ -380,32 +433,78 @@ impl Git {
     pub(crate) async fn log(&self, query: &LogQuery) -> Result<Vec<LogEntry>, StateError> {
         let format = log_format();
         let mut args = vec!["log", "--no-show-signature", &format];
-        match &query.viewer {
-            LogViewer::Admin => {
-                let skip = format!("--skip={}", query.skip);
-                let limit = format!("--max-count={}", query.limit);
-                args.extend([skip.as_str(), limit.as_str()]);
-                Ok(parse_log(&self.run(&args).await?))
-            }
-            LogViewer::User(id) => {
-                let own = TargetEntity::user(id).to_string();
-                // `--grep` only narrows the output: it also matches message
-                // text outside the trailer block, so parsed trailers decide.
-                let grep = format!("--grep=^Target-Entity: {own}$");
-                args.push(&grep);
-                Ok(parse_log(&self.run(&args).await?)
-                    .into_iter()
-                    .filter(|entry| entry.targets.contains(&own))
-                    .skip(query.skip)
-                    .take(query.limit)
-                    .map(|entry| LogEntry {
-                        client_ip: None,
-                        targets: vec![own.clone()],
-                        ..entry
-                    })
-                    .collect())
+        let page = [
+            format!("--skip={}", query.skip),
+            format!("--max-count={}", query.limit),
+        ];
+        // `--grep` only narrows the output: it also matches message text
+        // outside the trailer block, so parsed trailers decide.
+        let grep = match &query.viewer {
+            LogViewer::User(id) => Some(format!("--grep=^Target-Entity: {}$", own_target(id))),
+            LogViewer::Admin => None,
+        };
+        let is_complete = grep.is_none() && query.filter == LogFilter::default();
+        if is_complete {
+            args.extend(page.iter().map(String::as_str));
+        }
+        args.extend(grep.as_deref());
+        let entries = parse_log(&self.run(&args).await?);
+        if is_complete {
+            return Ok(entries);
+        }
+        Ok(entries
+            .into_iter()
+            .filter_map(|entry| visible_to(&query.viewer, entry))
+            .filter(|entry| query.filter.matches(entry))
+            .skip(query.skip)
+            .take(query.limit)
+            .collect())
+    }
+
+    /// See [`crate::StateRepo::commit`].
+    pub(crate) async fn visible_commit(
+        &self,
+        viewer: &LogViewer,
+        sha: &str,
+    ) -> Result<LogEntry, StateError> {
+        let entry = self.resolve_commit(sha).await?;
+        visible_to(viewer, entry).ok_or_else(|| StateError::UnknownCommit(sha.to_owned()))
+    }
+
+    /// See [`crate::StateRepo::diff`].
+    pub(crate) async fn diff(
+        &self,
+        viewer: &LogViewer,
+        sha: &str,
+    ) -> Result<Vec<FileDiff>, StateError> {
+        let sha = self.visible_commit(viewer, sha).await?.sha;
+        let parent = format!("{sha}^");
+        let mut diffs = Vec::new();
+        for file in StateFile::ALL {
+            let before = self.json_at(&parent, file.path()).await?;
+            let after = self.json_at(&sha, file.path()).await?;
+            let changes = diff::compare(before.as_ref(), after.as_ref(), viewer);
+            if !changes.is_empty() {
+                diffs.push(FileDiff {
+                    file: file.path().to_owned(),
+                    changes,
+                });
             }
         }
+        Ok(diffs)
+    }
+
+    /// A JSON file at a revision; `None` if either does not exist. A file that
+    /// is not JSON becomes one string.
+    async fn json_at(&self, revision: &str, path: &str) -> Result<Option<Value>, StateError> {
+        let object = format!("{revision}:{path}");
+        let output = self
+            .output(&["cat-file", "blob", &object], &[], None)
+            .await?;
+        Ok(output.status.success().then(|| {
+            serde_json::from_slice(&output.stdout)
+                .unwrap_or_else(|_| String::from_utf8_lossy(&output.stdout).into())
+        }))
     }
 
     /// Resolves an abbreviated or full SHA that is an ancestor of `HEAD`.

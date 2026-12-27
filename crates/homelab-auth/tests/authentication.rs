@@ -317,3 +317,50 @@ async fn id_token_is_used_when_the_access_token_has_no_email() {
         .await;
     Setup::assert_rejected(result, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn es256_tokens_get_the_same_checks() {
+    let state = fixtures();
+    let config = config(&state);
+    let pocket_id = EphemeralIssuer::generate_es256(config.pocket_id.clone()).unwrap();
+    let cloudflare = EphemeralIssuer::generate(config.cloudflare.clone()).unwrap();
+    let setup = Setup {
+        authenticator: Authenticator::with_sources(
+            &config,
+            cloudflare.source().unwrap(),
+            pocket_id.source().unwrap(),
+        ),
+        cloudflare,
+        pocket_id,
+        state,
+    };
+    let bearer = |token: String| format!("Bearer {token}");
+    let good = setup.pocket_id.claims("mom@family.com");
+    let now = good["iat"].as_u64().unwrap();
+
+    let token = bearer(setup.pocket_id.sign(&good).unwrap());
+    let user = setup.send(&[("authorization", &token)]).await.unwrap();
+    assert_eq!(user.user_id.as_str(), "mom");
+
+    for bad in [
+        with(good.clone(), "exp", json!(now - 120)),
+        with(good.clone(), "nbf", json!(now + 120)),
+        with(good.clone(), "aud", json!("another-app")),
+        with(good.clone(), "iss", json!("https://evil.example.com")),
+    ] {
+        let token = bearer(setup.pocket_id.sign(&bad).unwrap());
+        let result = setup.send(&[("authorization", &token)]).await;
+        Setup::assert_rejected(result, StatusCode::UNAUTHORIZED);
+    }
+
+    // Same key ID and claims, but signed by other keys: one of the same kind,
+    // and an RSA key whose header claims RS256.
+    for other in [
+        EphemeralIssuer::generate_es256(config.pocket_id.clone()).unwrap(),
+        EphemeralIssuer::generate(config.pocket_id.clone()).unwrap(),
+    ] {
+        let token = bearer(other.sign(&good).unwrap());
+        let result = setup.send(&[("authorization", &token)]).await;
+        Setup::assert_rejected(result, StatusCode::UNAUTHORIZED);
+    }
+}

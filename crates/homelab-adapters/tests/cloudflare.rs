@@ -32,13 +32,26 @@ fn target(hostname: &str, path: Option<&str>) -> AccessTarget {
 /// An account that already matches `desired`.
 fn in_sync(desired: &DesiredState) -> RemoteState {
     RemoteState {
+        access_groups: desired
+            .access_groups
+            .iter()
+            .map(|(name, members)| RemoteAccessGroup {
+                id: format!("id of {name}"),
+                name: name.clone(),
+                members: members.iter().cloned().map(AccessRule::Email).collect(),
+                has_other_rules: false,
+            })
+            .collect(),
         access_apps: desired
             .access_apps
             .iter()
-            .map(|(target, app)| RemoteAccessApp {
-                target: target.clone(),
-                app: app.clone(),
-                managed: true,
+            .map(|(name, app)| RemoteAccessApp {
+                id: format!("id of {name}"),
+                name: name.clone(),
+                destinations: app.destinations.iter().cloned().collect(),
+                rules: app.rules.clone(),
+                has_other_policies: false,
+                allowed_idps: BTreeSet::new(),
             })
             .collect(),
         dns_records: desired
@@ -46,12 +59,13 @@ fn in_sync(desired: &DesiredState) -> RemoteState {
             .iter()
             .map(|(host, zone)| record(host, zone, "CNAME", &desired.tunnel_target))
             .collect(),
-        seats: Vec::new(),
+        ..RemoteState::default()
     }
 }
 
 fn record(host: &str, zone: &str, record_type: &str, content: &str) -> DnsRecord {
     DnsRecord {
+        id: format!("id of {host} {record_type}"),
         hostname: host.into(),
         zone: zone.into(),
         record_type: record_type.into(),
@@ -96,16 +110,35 @@ fn desired_state_follows_the_exposure_rules() {
         "3f2b8c1e-5d47-4a96-8e0b-7c9d1f6a2b34.cfargotunnel.com"
     );
 
+    // Who can open a destination, with the Access groups written out.
     let allowed = |host: &str, path: Option<&str>| -> Option<Vec<&str>> {
-        let app = desired.access_apps.get(&target(host, path))?;
-        Some(app.allowed_emails.iter().map(String::as_str).collect())
+        let target = target(host, path);
+        let app = desired
+            .access_apps
+            .values()
+            .find(|app| app.destinations.contains(&target))?;
+        let mut emails = BTreeSet::new();
+        for rule in &app.rules {
+            match rule {
+                AccessRule::Email(email) => _ = emails.insert(email.as_str()),
+                AccessRule::Group(name) => {
+                    emails.extend(desired.access_groups[name].iter().map(String::as_str));
+                }
+                AccessRule::Other(rule) => panic!("{rule}"),
+            }
+        }
+        Some(emails.into_iter().collect())
     };
     let (brother, mom, stefan) = ("brother@family.com", "mom@family.com", "stefan@family.com");
     assert_eq!(
         allowed("settings.me.com", None),
         Some(vec![brother, mom, stefan])
     );
-    assert_eq!(allowed("code.family.com", None), Some(vec![stefan]));
+    // By feature, not by role: brother is no admin.
+    assert_eq!(
+        allowed("code.family.com", None),
+        Some(vec![brother, stefan])
+    );
     assert_eq!(allowed("mail.stefanveltmaat.com", None), Some(vec![stefan]));
     // By group. Grandpa is in it too, but disabled.
     assert_eq!(
@@ -121,6 +154,25 @@ fn desired_state_follows_the_exposure_rules() {
             assert_eq!(allowed(host, Some(path)), Some(vec![mom, stefan]));
         }
     }
+    // Every hostname of a service shares one app, and so one audience tag.
+    assert_eq!(
+        desired.access_apps["homelab: settings"].destinations,
+        [
+            target("settings.family.com", None),
+            target("settings.me.com", None)
+        ]
+    );
+}
+
+#[test]
+fn an_app_that_nobody_may_use_is_still_protected() {
+    let desired = DesiredState::from_snapshot(&snapshot(|state| {
+        for user in state.access.users.values_mut() {
+            user.features.code = false;
+        }
+    }));
+    assert!(desired.access_apps["homelab: code"].rules.is_empty());
+    assert!(!desired.access_groups.contains_key("homelab: feature code"));
 }
 
 #[tokio::test]
@@ -131,7 +183,7 @@ async fn sync_is_idempotent() {
     let first = adapter.sync_from_state(&snapshot).await.unwrap();
     assert_eq!(
         first.changes.len(),
-        desired.access_apps.len() + desired.hostnames.len()
+        desired.access_groups.len() + desired.access_apps.len() + desired.hostnames.len()
     );
     assert!(summary(&first).iter().all(|c| c.starts_with("Create")));
 
@@ -152,16 +204,18 @@ async fn state_changes_become_minimal_diffs() {
         state.projects.projects.remove("mail-guard");
         state.access.users.get_mut("mom").unwrap().features.nas = false;
     });
-    let plan = adapter.preview(&after).await.unwrap();
+    let plan = adapter.plan_sync(&after).await.unwrap();
     assert_eq!(
         summary(&plan),
         [
-            "Update Access app for nas.family.com",
-            "Delete Access app for mail.stefanveltmaat.com",
+            "Update Access group homelab: feature nas",
             "Update tunnel CNAME photos.family.com",
+            // The hostname goes before its protection does.
             "Delete tunnel CNAME mail.stefanveltmaat.com",
+            "Delete Access app homelab: mail-guard production",
         ]
     );
+    assert_eq!(plan.changes[0].removed, ["mom@family.com"]);
 }
 
 #[test]
@@ -190,12 +244,12 @@ fn foreign_resources_are_never_touched() {
         record("ai.family.com", zone, "TXT", "verification=1"),
     ]);
     remote.access_apps.push(RemoteAccessApp {
-        target: target("elsewhere.example.com", None),
-        app: AccessApp {
-            name: "Handmade".into(),
-            allowed_emails: BTreeSet::default(),
-        },
-        managed: false,
+        id: "handmade".into(),
+        name: "Handmade".into(),
+        destinations: [target("elsewhere.example.com", None)].into(),
+        rules: BTreeSet::new(),
+        has_other_policies: true,
+        allowed_idps: BTreeSet::new(),
     });
     assert_eq!(plan(&desired, &remote), CloudflarePlan::default());
 
@@ -213,8 +267,8 @@ fn foreign_resources_are_never_touched() {
         remote.dns_records.retain(|r| r.hostname != "ai.family.com");
         remote.dns_records.push(taken);
         for app in &mut remote.access_apps {
-            if app.target.hostname == "nas.family.com" {
-                app.managed = false;
+            if app.name == "homelab: nas" {
+                app.name = "Handmade NAS".into();
             }
         }
         let plan = plan(&desired, &remote);
@@ -229,8 +283,10 @@ fn seats_of_disabled_unknown_and_inactive_users_are_reclaimed() {
     const DAY: i64 = 86_400;
     let now = 1_000 * DAY;
     let seat = |email: &str, idle_days: Option<i64>| AccessSeat {
+        seat_uid: format!("seat of {email}"),
         email: email.into(),
         last_seen_at: idle_days.map(|days| now - days * DAY),
+        uses_gateway: false,
     };
     let revocations = plan_seat_reclamation(
         &snapshot(|_| {}),

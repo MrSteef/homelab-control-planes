@@ -69,7 +69,7 @@ homelab-control-planes/
 1. **Dual-Issuer Cryptographic JWT Verification (Zero Auth-Bypass Code):**
 * Verifies requests against two configured OIDC/JWKS issuers:
 1. **WAN (Cloudflare Access):** Reads `Cf-Access-Jwt-Assertion` header; validates RS256 signature against `https://<cloudflare_team_domain>/cdn-cgi/access/certs`, `aud` matching configured `CF_ACCESS_AUD`, `iss`, and `exp`/`nbf`.
-2. **LAN / Offline (Pocket ID via `oauth2-proxy`/Caddy):** Reads `X-Auth-Request-Access-Token` or `Authorization: Bearer`; validates signature against `<oidc_issuer>/.well-known/jwks.json`, `aud`, `iss`, and `exp`/`nbf`.
+2. **LAN / Offline (Pocket ID via `oauth2-proxy`/Caddy):** Reads the access token from `X-Auth-Request-Access-Token` or the ID token from `Authorization: Bearer`. If both are sent and the access token is valid but has no `email` claim, the ID token is used; an invalid access token is never rescued by the other header. Whichever token supplies `email` gets the full check: signature (`RS256` or `ES256`, fixed by the matching key in `<oidc_issuer>/.well-known/jwks.json`), `iss`, `aud` matching configured `OIDC_CLIENT_ID`, and `exp`/`nbf`.
 
 
 * JWKS keys are cached in memory with background refresh and graceful fallback to cached keys during internet outages.
@@ -178,6 +178,7 @@ Every binary reads configuration strictly from environment variables so desktop 
 * `GIT_AUTO_PUSH`: `false` (desktop dev) | `true` (NixOS).
 * `APP_PORT`, `APP_HOST`: Bind address (e.g., `127.0.0.1:3000`).
 * `CF_ACCESS_AUD`: Cloudflare Access Application Audience tag for this app.
+* `OIDC_CLIENT_ID`: Pocket ID client ID for this app; the required `aud` of every Pocket ID token.
 * `PRESENCE_API_URL`, `PRESENCE_API_SECRET`: Internal URL and shared token for `apps/presence`.
 * `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: Required when `ADAPTER_CLOUDFLARE=live`.
 * `ADAPTER_*`: Feature-by-feature adapter selectors (`live`/`dry_run`/`mock`/`nixos`/`dev`/`sops`).

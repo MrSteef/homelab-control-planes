@@ -181,6 +181,7 @@ pub enum InboxProvider {
         "nas": true,
         "web_desktop": true,
         "chromebook": true,
+        "code": true,
         "ai_chat": true,
         "ai_personal_index": true,
         "ai_shared_index": true,
@@ -219,6 +220,7 @@ pub enum InboxProvider {
 
 * `email`: lowercase, globally unique across `users`.
 * At least one user MUST satisfy `enabled == true && role == "admin"`.
+* `features.code`: Remote VS Code / web IDE access at `code.<canonical_zone>`. Independent of `role`, so non-admins can be granted it too.
 * Feature dependencies: `ai_personal_index` and `ai_shared_index` require `ai_chat == true`.
 * Every `group_id` in `user.groups` MUST exist in `groups`.
 * Every key in `shared_nas_access` MUST exist in `user.groups` and have `groups[g].shared_nas == true`. Allowed values: `"read_only" | "read_write"`.
