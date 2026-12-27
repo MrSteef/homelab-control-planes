@@ -93,8 +93,7 @@ fn service_policy(service: CoreService) -> Option<fn(&User) -> bool> {
         CoreService::Nas => |u| u.features.nas,
         CoreService::Photos => |u| u.features.photos,
         CoreService::Desktop => |u| u.features.web_desktop,
-        // The schema has no feature flag for it, so take the narrowest reading.
-        CoreService::Code => User::is_active_admin,
+        CoreService::Code => |u| u.features.code,
         CoreService::Projects => |u| u.features.projects || u.is_active_admin(),
         // Pocket ID is what users log in *with*. Putting Access in front of it
         // would lock everyone out. The others are internal-only.

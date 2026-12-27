@@ -4,7 +4,7 @@ use http::StatusCode;
 use jsonwebtoken::{
     Algorithm, DecodingKey, Validation, decode, decode_header,
     errors::ErrorKind,
-    jwk::{Jwk, JwkSet, PublicKeyUse},
+    jwk::{AlgorithmParameters, EllipticCurve, Jwk, JwkSet, KeyAlgorithm, PublicKeyUse},
 };
 use serde::Deserialize;
 
@@ -55,7 +55,7 @@ pub struct IssuerConfig {
     pub audience: String,
 }
 
-/// Verifies RS256 tokens of a single issuer.
+/// Verifies RS256 and ES256 tokens of a single issuer.
 pub struct JwtVerifier {
     keys: Arc<dyn JwksSource>,
     validation: Validation,
@@ -88,8 +88,11 @@ impl JwtVerifier {
         let kid = header
             .kid
             .ok_or_else(|| AuthError::InvalidToken("no key ID".into()))?;
-        let key = self.decoding_key(&kid).await?;
-        let claims = decode::<Claims>(token, &key, &self.validation)
+        let (key, algorithm) = self.decoding_key(&kid).await?;
+        // The key decides the algorithm; the token's own header must agree.
+        let mut validation = self.validation.clone();
+        validation.algorithms = vec![algorithm];
+        let claims = decode::<Claims>(token, &key, &validation)
             .map_err(|e| rejected(&e))?
             .claims;
         claims
@@ -99,17 +102,17 @@ impl JwtVerifier {
             .ok_or(AuthError::MissingEmail)
     }
 
-    async fn decoding_key(&self, kid: &str) -> Result<DecodingKey, AuthError> {
+    async fn decoding_key(&self, kid: &str) -> Result<(DecodingKey, Algorithm), AuthError> {
         let keys = self.keys.keys().await?;
         if let Some(jwk) = signing_key(&keys, kid) {
-            return DecodingKey::from_jwk(jwk).map_err(|e| rejected(&e));
+            return usable_key(jwk);
         }
         // Probably a key rotation. If the refresh fails, the token is still
         // simply signed by a key we do not know.
         if let Ok(keys) = self.keys.refresh().await
             && let Some(jwk) = signing_key(&keys, kid)
         {
-            return DecodingKey::from_jwk(jwk).map_err(|e| rejected(&e));
+            return usable_key(jwk);
         }
         Err(AuthError::InvalidToken("unknown signing key".into()))
     }
@@ -118,6 +121,22 @@ impl JwtVerifier {
 fn signing_key<'a>(keys: &'a JwkSet, kid: &str) -> Option<&'a Jwk> {
     keys.find(kid)
         .filter(|jwk| !matches!(jwk.common.public_key_use, Some(PublicKeyUse::Encryption)))
+}
+
+/// The key with the only algorithm it may be used for.
+fn usable_key(jwk: &Jwk) -> Result<(DecodingKey, Algorithm), AuthError> {
+    let (algorithm, declared) = match &jwk.algorithm {
+        AlgorithmParameters::RSA(_) => (Algorithm::RS256, KeyAlgorithm::RS256),
+        AlgorithmParameters::EllipticCurve(key) if key.curve == EllipticCurve::P256 => {
+            (Algorithm::ES256, KeyAlgorithm::ES256)
+        }
+        _ => return Err(AuthError::InvalidToken("unsupported signing key".into())),
+    };
+    if jwk.common.key_algorithm.is_some_and(|alg| alg != declared) {
+        return Err(AuthError::InvalidToken("unsupported signing key".into()));
+    }
+    let key = DecodingKey::from_jwk(jwk).map_err(|e| rejected(&e))?;
+    Ok((key, algorithm))
 }
 
 fn rejected(error: &jsonwebtoken::errors::Error) -> AuthError {

@@ -57,6 +57,8 @@ pub struct Features {
     pub nas: bool,
     pub web_desktop: bool,
     pub chromebook: bool,
+    /// Remote VS Code / web IDE at `code.<canonical_zone>`.
+    pub code: bool,
     pub ai_chat: bool,
     pub ai_personal_index: bool,
     pub ai_shared_index: bool,

@@ -10,7 +10,9 @@ use std::{
 
 use aws_lc_rs::{
     encoding::{AsDer, Pkcs8V1Der},
+    rand::SystemRandom,
     rsa::{KeyPair, KeySize},
+    signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair},
 };
 use jsonwebtoken::{
     Algorithm, EncodingKey, Header, encode,
@@ -23,7 +25,7 @@ use crate::{InMemoryJwksSource, IssuerConfig, JwtVerifier};
 /// The harness itself failed; tests can simply unwrap this.
 #[derive(Debug, thiserror::Error)]
 pub enum TestingError {
-    #[error("cannot generate an RSA key")]
+    #[error("cannot generate a key")]
     KeyGeneration,
     #[error("cannot encode the key or sign the token: {0}")]
     Jwt(#[from] jsonwebtoken::errors::Error),
@@ -33,6 +35,7 @@ pub struct EphemeralIssuer {
     config: IssuerConfig,
     kid: String,
     key: EncodingKey,
+    algorithm: Algorithm,
 }
 
 impl EphemeralIssuer {
@@ -49,6 +52,25 @@ impl EphemeralIssuer {
             config,
             kid: "ephemeral".into(),
             key: EncodingKey::from_rsa_pem(pem.as_bytes())?,
+            algorithm: Algorithm::RS256,
+        })
+    }
+
+    /// Generates a new P-256 key pair, for an issuer that signs with ES256.
+    ///
+    /// # Errors
+    ///
+    /// If the system cannot generate keys.
+    pub fn generate_es256(config: IssuerConfig) -> Result<Self, TestingError> {
+        let pkcs8 =
+            EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &SystemRandom::new())
+                .map_err(|_| TestingError::KeyGeneration)?;
+        let pem = pem::encode(&pem::Pem::new("PRIVATE KEY", pkcs8.as_ref()));
+        Ok(Self {
+            config,
+            kid: "ephemeral".into(),
+            key: EncodingKey::from_ec_pem(pem.as_bytes())?,
+            algorithm: Algorithm::ES256,
         })
     }
 
@@ -64,7 +86,7 @@ impl EphemeralIssuer {
     ///
     /// If the public key cannot be derived.
     pub fn jwks(&self) -> Result<JwkSet, TestingError> {
-        let mut jwk = Jwk::from_encoding_key(&self.key, Algorithm::RS256)?;
+        let mut jwk = Jwk::from_encoding_key(&self.key, self.algorithm)?;
         jwk.common.key_id = Some(self.kid.clone());
         Ok(JwkSet { keys: vec![jwk] })
     }
@@ -115,7 +137,7 @@ impl EphemeralIssuer {
     ///
     /// If signing fails.
     pub fn sign(&self, claims: &Value) -> Result<String, TestingError> {
-        let mut header = Header::new(Algorithm::RS256);
+        let mut header = Header::new(self.algorithm);
         header.kid = Some(self.kid.clone());
         Ok(encode(&header, claims, &self.key)?)
     }

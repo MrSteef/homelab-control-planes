@@ -105,7 +105,11 @@ fn desired_state_follows_the_exposure_rules() {
         allowed("settings.me.com", None),
         Some(vec![brother, mom, stefan])
     );
-    assert_eq!(allowed("code.family.com", None), Some(vec![stefan]));
+    // By feature, not by role: brother is no admin.
+    assert_eq!(
+        allowed("code.family.com", None),
+        Some(vec![brother, stefan])
+    );
     assert_eq!(allowed("mail.stefanveltmaat.com", None), Some(vec![stefan]));
     // By group. Grandpa is in it too, but disabled.
     assert_eq!(
