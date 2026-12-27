@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use homelab_adapters::{PresenceAdapter, deploy::DeviceSyncStatus};
+use homelab_web::Current;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::{http::Current, services::Deployments};
+use crate::services::Deployments;
 
 /// Always the caller's own devices, for admins as well.
 pub async fn show(

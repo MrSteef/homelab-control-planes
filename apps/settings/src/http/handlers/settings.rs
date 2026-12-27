@@ -4,6 +4,11 @@ use homelab_state_core::{
     EntityKey, StateRepo,
     model::{SettingKey, SettingsOverrides},
 };
+use homelab_web::{
+    Body, Current, error,
+    input::{parse_id, user_options},
+    saved,
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
@@ -11,11 +16,7 @@ use laravel::{
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{ForUser, parse_id, user_options};
-use crate::{
-    error,
-    http::{Body, Current, saved},
-};
+use super::ForUser;
 
 pub async fn show(current: Current, query: Query<ForUser>) -> laravel::Result<Page> {
     let requested = query.user.as_deref().map(parse_id).transpose()?;

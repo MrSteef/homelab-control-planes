@@ -9,26 +9,18 @@ use homelab_state_core::{
     guards,
     model::{AppsProfile, AppsUser, Id, PackageName, PackageSet},
 };
+use homelab_web::{
+    Body, Current,
+    error::{self, invalid},
+    input::{name, parse_id},
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
 use serde::{Deserialize, Serialize};
 
-use super::parse_id;
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved},
-};
-
-/// Trims a name for people to read, and refuses an empty one.
-fn name(value: &str) -> laravel::Result<String> {
-    let value = value.trim();
-    if value.is_empty() || value.chars().count() > 100 || value.contains(char::is_control) {
-        return Err(invalid("A name needs 1 to 100 characters."));
-    }
-    Ok(value.to_owned())
-}
+use crate::http::saved;
 
 #[derive(Serialize)]
 struct ProfileRow<'a> {
@@ -135,7 +127,11 @@ pub async fn index(
         .collect();
     let mut names = BTreeMap::new();
     for attr in used {
-        if let Some(package) = catalog.get(attr).await.map_err(|e| error::adapter(&e))? {
+        if let Some(package) = catalog
+            .get(attr)
+            .await
+            .map_err(|e| super::catalog_error(&e))?
+        {
             names.insert(attr, package.name);
         }
     }

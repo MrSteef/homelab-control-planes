@@ -2,8 +2,6 @@
 //! groups, profiles and devices of the household.
 
 mod app;
-mod config;
-mod error;
 mod http;
 mod routes;
 pub mod services;

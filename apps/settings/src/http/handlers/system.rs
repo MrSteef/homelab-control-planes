@@ -7,6 +7,13 @@ use homelab_state_core::{
     EntityKey, HomelabState, StateError, StateRepo, TargetEntity,
     model::{AuthConfig, Device, DeviceRole, Domains, Id, Maintenance},
 };
+use homelab_web::{
+    Body, Current,
+    cloudflare::saved_and_synced,
+    error::{self, invalid},
+    input::{Deletion, name, parse_id},
+    saved,
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
@@ -14,11 +21,7 @@ use laravel::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::{Deletion, NewPassword, name, parse_id};
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved, saved_and_synced},
-};
+use super::NewPassword;
 
 /// Offered in the form; admins can also type another key.
 const KNOWN_SECRETS: [&str; 2] = ["cloudflare-api-token", "presence-api-secret"];
@@ -179,7 +182,7 @@ pub async fn add_device(
 ) -> laravel::Result<Redirect> {
     let id = Id::new(input.id).map_err(|e| invalid(e.to_string()))?;
     let mut device = input.device;
-    device.display_name = name(&device.display_name).map_err(error::state)?;
+    device.display_name = name(&device.display_name)?;
     let summary = format!("Add device {}", device.display_name);
     let meta = current.meta(vec![EntityKey::Device(id.clone())], summary);
     let mutation = repo
@@ -214,7 +217,7 @@ pub async fn update_device(
 ) -> laravel::Result<Redirect> {
     let id = parse_id(&device)?;
     let mut device = input.device;
-    device.display_name = name(&device.display_name).map_err(error::state)?;
+    device.display_name = name(&device.display_name)?;
     let summary = format!("Edit device {}", device.display_name);
     let entity = EntityKey::Device(id.clone());
     let mutation = current

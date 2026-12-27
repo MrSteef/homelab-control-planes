@@ -6,17 +6,19 @@ use homelab_state_core::{
     guards,
     model::{Id, SettingKey, SettingsProfile, SettingsValues},
 };
+use homelab_web::{
+    Body, Current,
+    error::{self, invalid},
+    input::{Deletion, name, parse_id},
+    saved,
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Deletion, name, parse_id, settings::setting_name};
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved},
-};
+use super::settings::setting_name;
 
 #[derive(Serialize)]
 struct ProfileRow<'a> {
@@ -87,7 +89,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let id = Id::new(input.id).map_err(|e| invalid(e.to_string()))?;
     let profile = SettingsProfile {
-        display_name: name(&input.display_name).map_err(error::state)?,
+        display_name: name(&input.display_name)?,
         values: input.values,
     };
     let summary = format!("Add settings profile {}", profile.display_name);
@@ -126,7 +128,7 @@ pub async fn update(
     Body(input): Body<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
     let id = parse_id(&profile)?;
-    let display_name = name(&input.display_name).map_err(error::state)?;
+    let display_name = name(&input.display_name)?;
     let entity = EntityKey::SettingsProfile(id.clone());
     let summary = format!("Edit settings profile {display_name}");
     let mutation = current

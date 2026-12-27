@@ -1,15 +1,10 @@
 //! The activity log.
 
 use homelab_state_core::{LogFilter, LogQuery, LogViewer, StateRepo, diff::FileDiff};
+use homelab_web::{Current, cloudflare::saved_and_synced, error, input::user_options};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
-};
-
-use super::user_options;
-use crate::{
-    error,
-    http::{Current, saved_and_synced},
 };
 
 const PAGE_SIZE: usize = 25;

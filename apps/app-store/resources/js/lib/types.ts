@@ -1,7 +1,5 @@
 /** The JSON that the server sends, as defined in docs/SCHEMAS.md. */
 
-import type { configureEcho } from '@laravel/echo-react';
-
 export type SharedProps = {
     user: { id: string; display_name: string; is_admin: boolean };
     /** `null` until the first deploy. Missing for users without access. */
@@ -13,8 +11,6 @@ declare module '@inertiajs/core' {
         sharedPageProps: SharedProps;
     }
 }
-
-export type ConfigureEcho = Parameters<typeof configureEcho<'reverb'>>[0];
 
 /** The rollout of the latest change to the devices. */
 export type Deploy = {

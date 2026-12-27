@@ -1,3 +1,5 @@
+//! Who may get in.
+
 use std::sync::Arc;
 
 use homelab_adapters::{
@@ -5,31 +7,27 @@ use homelab_adapters::{
     presence::{Heartbeat, TargetType},
 };
 use homelab_auth::Authenticator;
-use homelab_state_core::{
-    StateRepo, StateSnapshot,
-    model::{CoreService, Id},
-};
+use homelab_state_core::{StateRepo, StateSnapshot, model::Id};
 use laravel::{
     Error,
     http::{Next, middleware},
-    inertia::{self, Props, props},
     prelude::*,
     task,
 };
 
-use super::Current;
-use crate::{error, services::CloudflareSync};
+use crate::{Current, WebApp, error};
 
 /// Verifies the signed token of every request and loads the state for it.
 #[middleware]
 pub async fn authenticate(
     repo: Inject<StateRepo>,
     authenticator: Inject<Authenticator>,
+    web_app: Inject<WebApp>,
     mut request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
     let snapshot = repo.read_snapshot().await.map_err(error::state)?;
-    if !is_own_host(&request.host(), &snapshot) {
+    if !is_own_host(&request.host(), &snapshot, *web_app) {
         laravel::abort!(400);
     }
     let user = authenticator
@@ -39,8 +37,9 @@ pub async fn authenticate(
             tracing::info!("refused a request: {error}");
             Error::new(error.status(), error)
         })?;
-    if request.method() == "GET" && !request.prefetch() {
-        report_presence(user.user_id.clone()).await?;
+    // Pages load JSON by themselves, for example while they wait for a job.
+    if request.method() == "GET" && !request.prefetch() && !request.wants_json() {
+        report_presence(user.user_id.clone(), *web_app).await?;
     }
     let current = Current {
         user,
@@ -54,7 +53,7 @@ pub async fn authenticate(
 }
 
 /// Anything else would end up in redirects and in the audit log.
-fn is_own_host(host: &str, snapshot: &StateSnapshot) -> bool {
+fn is_own_host(host: &str, snapshot: &StateSnapshot, web_app: WebApp) -> bool {
     let name = |host: &str| host.split(':').next().unwrap_or_default().to_lowercase();
     let host = name(host);
     let app_url = laravel::config().app.url.clone();
@@ -64,7 +63,7 @@ fn is_own_host(host: &str, snapshot: &StateSnapshot) -> bool {
         || snapshot
             .state
             .system
-            .service(CoreService::Settings)
+            .service(web_app.service)
             .is_some_and(|domains| domains.iter().any(|domain| domain == host))
 }
 
@@ -116,14 +115,14 @@ fn describe_device(user_agent: &str) -> Option<String> {
     }
 }
 
-/// Best effort: the settings must also work without the presence service.
-async fn report_presence(user_id: Id) -> laravel::Result<()> {
+/// Best effort: every app must also work without the presence service.
+async fn report_presence(user_id: Id, web_app: WebApp) -> laravel::Result<()> {
     let presence = laravel::resolve::<dyn PresenceAdapter>().await?;
     task::background(async move {
         let heartbeat = Heartbeat {
             user_id,
             target_type: TargetType::WebApp,
-            target_id: CoreService::Settings.as_str().to_owned(),
+            target_id: web_app.service.as_str().to_owned(),
             device_commit_sha: None,
         };
         if let Err(error) = presence.heartbeat(&heartbeat).await {
@@ -144,31 +143,6 @@ pub async fn require_admin(
         laravel::abort!(403, "Only an admin may do this.");
     }
     Ok(next.run(request).await)
-}
-
-pub struct HandleInertiaRequests;
-
-impl inertia::Middleware for HandleInertiaRequests {
-    async fn share(&self, request: &Request) -> laravel::Result<Props> {
-        let Some(current) = request.extension::<Current>() else {
-            return Err(laravel::abort(401));
-        };
-        let user = &current.user;
-        Ok(props! {
-            user => serde_json::json!({
-                "id": user.user_id,
-                "display_name": user.display_name,
-                "is_admin": user.is_admin(),
-            }),
-            if user.is_admin() {
-                cloudflare => laravel::resolve::<CloudflareSync>().await?.status(),
-            }
-        })
-    }
-
-    fn error_page(&self) -> Option<&str> {
-        Some("Error")
-    }
 }
 
 #[cfg(test)]

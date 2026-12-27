@@ -1,12 +1,11 @@
 //! Admin: who was last seen where.
 
 use homelab_adapters::{FleetHealthAdapter, PresenceAdapter};
+use homelab_web::Current;
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
-
-use crate::http::Current;
 
 pub async fn show(
     current: Current,

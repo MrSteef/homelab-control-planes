@@ -5,10 +5,49 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use homelab_adapters::{CloudflareAdapter, cloudflare::CloudflarePlan};
-use homelab_state_core::StateRepo;
-use laravel::task;
+use homelab_adapters::{
+    CloudflareAdapter,
+    cloudflare::{self, CloudflarePlan},
+    config::CloudflareSelector,
+};
+use homelab_state_core::{Mutation, StateRepo};
+use laravel::{
+    container::{Container, Registrar},
+    foundation::ServiceProvider,
+    prelude::*,
+    task,
+};
 use serde::Serialize;
+
+use crate::{Current, Homelab, error, saved};
+
+/// Makes [`CloudflareSync`] available, next to
+/// [`HomelabServiceProvider`](crate::HomelabServiceProvider).
+pub struct CloudflareServiceProvider;
+
+impl ServiceProvider for CloudflareServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.singleton_as(async |app| {
+            let env = app.config().section::<Homelab>();
+            Ok(cloudflare::from_lookup(|name| env.lookup(name))?)
+        });
+        // Built at the first request that needs it.
+        app.singleton(async |app| {
+            let env = app.config().section::<Homelab>();
+            let selected = CloudflareSelector::from_lookup(|name| env.lookup(name))?;
+            Ok(CloudflareSync::new(
+                app.resolve::<dyn CloudflareAdapter>().await?,
+                app.resolve::<StateRepo>().await?,
+                selected == CloudflareSelector::DryRun,
+            ))
+        });
+    }
+
+    async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        app.resolve::<dyn CloudflareAdapter>().await?;
+        Ok(())
+    }
+}
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SyncStatus {
@@ -62,6 +101,7 @@ impl CloudflareSync {
         }
     }
 
+    #[must_use]
     pub fn status(&self) -> SyncStatus {
         self.progress().status.clone()
     }
@@ -119,4 +159,42 @@ pub async fn start_sync() -> laravel::Result<()> {
         while !sync.finish(sync.run().await) {}
         Ok(())
     })
+}
+
+/// Like [`saved`], and brings Cloudflare up to date in the background.
+///
+/// # Errors
+///
+/// See [`saved`] and [`start_sync`].
+pub async fn saved_and_synced<T: Sync>(
+    mutation: &Mutation<T>,
+    message: &str,
+) -> laravel::Result<Redirect> {
+    if mutation.commit.is_some() {
+        start_sync().await?;
+    }
+    saved(mutation, message)
+}
+
+/// Admin: what a sync would change.
+///
+/// # Errors
+///
+/// If Cloudflare cannot be reached.
+pub async fn plan(
+    current: Current,
+    cloudflare: Inject<CloudflareSync>,
+) -> laravel::Result<Json<CloudflarePlan>> {
+    let plan = cloudflare.adapter.plan_sync(&current.snapshot).await;
+    plan.map(Json).map_err(error::adapter)
+}
+
+/// Admin: syncs now. Returns at once; the page follows the status.
+///
+/// # Errors
+///
+/// See [`start_sync`].
+pub async fn sync(_: Current) -> laravel::Result<Redirect> {
+    start_sync().await?;
+    Ok(Redirect::back())
 }

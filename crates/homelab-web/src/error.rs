@@ -31,11 +31,12 @@ const fn state_status(error: &StateError) -> StatusCode {
     }
 }
 
+/// The answer to a request that the state repository refused.
 pub fn state(error: StateError) -> Error {
     Error::new(state_status(&error), error)
 }
 
-/// Only admins trigger these, so they may read what an external system said.
+/// For what only admins do: they may read what an external system said.
 pub fn adapter(error: AdapterError) -> Error {
     match error {
         AdapterError::NotFound(_) => Error::new(StatusCode::NOT_FOUND, error),
@@ -46,6 +47,17 @@ pub fn adapter(error: AdapterError) -> Error {
         }
         AdapterError::Io(_) => Error::new(StatusCode::INTERNAL_SERVER_ERROR, error),
     }
+}
+
+/// For what everybody can do: the details only go to the log.
+pub fn adapter_unavailable(error: &AdapterError, message: &'static str) -> Error {
+    tracing::warn!("{error}");
+    let status = match error {
+        AdapterError::NotFound(_) => StatusCode::NOT_FOUND,
+        AdapterError::InvalidRequest(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        AdapterError::External { .. } | AdapterError::Io(_) => StatusCode::BAD_GATEWAY,
+    };
+    laravel::abort_with(status, message)
 }
 
 /// A request that makes no sense, with a message for the user.

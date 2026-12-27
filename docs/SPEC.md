@@ -7,7 +7,7 @@
 ### 1.1 Tech Stack
 - **Backend Framework:** Laravel Rust (Axum + Tokio), pinned in `Cargo.lock`.
 - **Frontend (Web Apps):** Inertia + React + TypeScript + Tailwind + shadcn UI SDK (`npx shadcn add shadcn/laravel-starter-kits/rust-react`), pinned in `package-lock.json`.
-- **Live Updates:** Laravel Rust WebSocket live props (for deploy progress and WordPress promotion jobs).
+- **Job Progress:** Active-only HTTP polling (for deploy progress and WordPress promotion jobs). Pages ask every 1–2 seconds while a job is in progress and stop as soon as it has completed or failed. There is no WebSocket server, so no extra daemon or proxy rule either.
 - **Database (`apps/presence` only):** SQLite in WAL mode (`sqlx` with compile-time checked migrations).
 - **Git Backend:** System `git` CLI invoked asynchronously (`tokio::process::Command`).
 
@@ -21,7 +21,8 @@ homelab-control-planes/
 ├── crates/
 │   ├── homelab-state-core/   # All 5 schemas, tagged enums, cross-file validator, flock + ETag, Git engine
 │   ├── homelab-auth/         # Dual-issuer JWT verifier (Cloudflare Access + Pocket ID) & RBAC extractor
-│   └── homelab-adapters/     # Async adapter traits, live CloudflareAdapter, and dev/mock implementations
+│   ├── homelab-adapters/     # Async adapter traits, live CloudflareAdapter, and dev/mock implementations
+│   └── homelab-web/          # Shared by the 3 web apps: Inertia/Axum plumbing, auth middleware, presence, ETag checks, offline-safe Cloudflare sync
 ├── apps/
 │   ├── presence/             # Headless HTTP API + SQLite (presence_latest + presence_events)
 │   ├── settings/             # Web app: settings.<zone> (access, system, settings.json, audit, heatmap)
@@ -143,7 +144,7 @@ Define async traits selectable via env vars (`ADAPTER_CLOUDFLARE=live|dry_run`, 
 * **Catalog View (`/`):**
 * Clean **Curated Shelf** by default (categorized cards with icons, descriptions, Installed / Included in Profile / Removed badges, 1-click Install / Remove / Reset to Default).
 * Secondary toggle/tab: **Search Full Catalog** (queries `PackageCatalogAdapter` desktop-filtered catalog; admins may also add arbitrary valid Nix attribute names).
-* Header contains a **compact, unobtrusive Device Sync Status dropdown** (calling `apps/presence` `GET /api/user/{self}/devices` + `DeployAdapter`) and live install progress via WebSocket live props.
+* Header contains a **compact, unobtrusive Device Sync Status dropdown** (calling `apps/presence` `GET /api/user/{self}/devices` + `DeployAdapter`) and live install progress via active-only HTTP polling.
 
 
 * **Admin App Profiles & Drift (`/admin/profiles`):** Identical named-profile manager, 3-mode cascade modal, and per-profile Deviation Matrix tables for `apps.json`.
@@ -159,7 +160,7 @@ Define async traits selectable via env vars (`ADAPTER_CLOUDFLARE=live|dry_run`, 
 * **Project Creation (`/admin/new` — Admin Only):** Create `git_app` or `wordpress` project, assign `owner`, configure domains, exposure (`internal_only`, `cloudflare_protected`, `cloudflare_public`), `protect_wp_admin` (default `true`), mirrors, and `internal_bindings`. Triggers Cloudflare sync on save.
 * **Project Detail (`/projects/{id}`):**
 * **`git_app` (Owner or Admin):** Edit repo/mirror settings, toggle staging/prod (`Initial` / `Disabled` / `Enabled`), edit `allowed_groups`/`allowed_users` (non-admin owners cannot alter domains or `internal_bindings`), view live mirror/deploy status.
-* **`wordpress` (Owner or Admin):** Simple, Mom-friendly interface showing live Staging & Production links, who can preview Staging (`allowed_groups`/`allowed_users`), and three safe actions with confirmation modals + live progress via WebSockets:
+* **`wordpress` (Owner or Admin):** Simple, Mom-friendly interface showing live Staging & Production links, who can preview Staging (`allowed_groups`/`allowed_users`), and three safe actions with confirmation modals + live progress via active-only HTTP polling:
 1. **Copy Production to Staging**
 2. **Promote Staging to Production** (auto-snapshots prod first)
 3. **Rollback Production** (pick from recent pre-promote snapshots)
@@ -202,11 +203,11 @@ Each milestone MUST compile cleanly (`cargo check --workspace`), pass unit + int
 
 
 3. **Milestone 3 — `apps/app-store`:**
-* Build `apps/app-store` with curated shelf, full catalog search toggle, compact device-sync dropdown, live WebSocket deploy progress, and admin named App Profiles + 3-mode cascade + Deviation Matrices.
+* Build `apps/app-store` with curated shelf, full catalog search toggle, compact device-sync dropdown, deploy progress via active-only HTTP polling, and admin named App Profiles + 3-mode cascade + Deviation Matrices.
 
 
 4. **Milestone 4 — `apps/projects`:**
-* Build `apps/projects` with owner scoping, admin "My Projects" / "Other Users' Projects" toggle, admin project creation (`git_app` + `wordpress`), Cloudflare sync triggers, and WordPress Staging/Prod action workflows.
+* Build `apps/projects` with owner scoping, admin "My Projects" / "Other Users' Projects" toggle, admin project creation (`git_app` + `wordpress`), Cloudflare sync triggers, and WordPress Staging/Prod action workflows with active-only HTTP polling for job progress.
 
 
 5. **Milestone 5 — End-to-End Hardening & NixOS Readiness:**

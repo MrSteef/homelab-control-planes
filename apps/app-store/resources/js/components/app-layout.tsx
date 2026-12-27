@@ -6,6 +6,7 @@ import { DeployProgress } from '@/components/deploy-progress';
 import { DeviceMenu } from '@/components/device-menu';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
+import { useJob } from '@/hooks/use-job';
 import { cn } from '@/lib/utils';
 
 const ADMIN_PAGES = [
@@ -16,6 +17,7 @@ const ADMIN_PAGES = [
 export function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage();
     const path = url.split('?')[0];
+    const deploy = useJob(props.deploy ?? null, '/deploy');
     return (
         <>
             <header className="sticky top-0 z-40 border-b bg-background">
@@ -41,8 +43,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         </nav>
                     )}
                     <div className="ml-auto flex min-w-0 items-center gap-2">
-                        <DeployProgress />
-                        <DeviceMenu />
+                        <DeployProgress deploy={deploy} />
+                        <DeviceMenu deploy={deploy} />
                     </div>
                 </div>
             </header>

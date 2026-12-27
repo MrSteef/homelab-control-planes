@@ -1,10 +1,8 @@
+use homelab_web::{cloudflare, middleware::require_admin};
 use laravel::{http::middleware::Timeout, prelude::*};
 
-use crate::http::{
-    handlers::{
-        account, activity, cloudflare, devices, fleet, groups, profiles, settings, system, users,
-    },
-    middleware::require_admin,
+use crate::http::handlers::{
+    account, activity, devices, fleet, groups, profiles, seats, settings, system, users,
 };
 
 /// Everything is in the `web` group, which starts with `authenticate`.
@@ -75,7 +73,7 @@ fn admin(route: &mut Router) {
         .group(|route| {
             route.get("/plan", cloudflare::plan);
             route.post("/sync", cloudflare::sync);
-            route.get("/seats", cloudflare::seats);
-            route.post("/seats/reclaim", cloudflare::reclaim_seats);
+            route.get("/seats", seats::index);
+            route.post("/seats/reclaim", seats::reclaim);
         });
 }

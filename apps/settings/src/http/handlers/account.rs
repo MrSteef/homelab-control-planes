@@ -7,6 +7,12 @@ use homelab_state_core::{
     EntityKey, StateError, StateRepo,
     model::{Id, Inbox, InboxProvider, User},
 };
+use homelab_web::{
+    Body, Current,
+    error::{self, invalid},
+    input::{Deletion, name, parse_id, user_options},
+    saved,
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
@@ -15,11 +21,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sha_crypt::{PasswordHasher, ShaCrypt};
 
-use super::{Deletion, ForUser, NewPassword, name, parse_id, user_options};
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved},
-};
+use super::{ForUser, NewPassword};
 
 pub async fn show(
     current: Current,
@@ -87,7 +89,7 @@ fn find<'a>(user: &'a mut User, inbox: &Id) -> Result<&'a mut Inbox, StateError>
 }
 
 fn check(mut inbox: Inbox) -> laravel::Result<Inbox> {
-    inbox.label = name(&inbox.label).map_err(error::state)?;
+    inbox.label = name(&inbox.label)?;
     inbox.address = inbox.address.trim().to_owned();
     let is_address = inbox
         .address

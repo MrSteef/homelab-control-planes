@@ -32,7 +32,7 @@ async fn edit_profile(app: &Application, mode: &str) -> SettingsUser {
     settings.users[&id("mom")].clone()
 }
 
-fn json_of(user: &SettingsUser) -> (Value, Value) {
+fn entry(user: &SettingsUser) -> (Value, Value) {
     let base = serde_json::to_value(&user.base).unwrap();
     let overrides = serde_json::to_value(&user.overrides).unwrap();
     (json!([base["theme"], base["ui_scale"]]), overrides)
@@ -42,17 +42,41 @@ fn json_of(user: &SettingsUser) -> (Value, Value) {
 async fn profile_only_leaves_existing_users_alone(app: Application) {
     let mom = edit_profile(&app, "profile_only").await;
     assert_eq!(
-        json_of(&mom),
+        entry(&mom),
         (json!(["light", 1.25]), json!({ "theme": "system" }))
     );
     assert!(!last_commit(&app).await.contains("Target-Entity: user:mom"));
+}
+
+/// Brother has no entry, so he follows the default profile. He gets an entry
+/// with what he had. Nothing changes for him, so his activity log stays empty.
+#[laravel::test(app = create)]
+async fn profile_only_does_not_name_users_who_keep_what_they_had(app: Application) {
+    let mut values =
+        serde_json::to_value(&state(&app).await.settings.profiles[&id("family")].values).unwrap();
+    let before = values.clone();
+    values["ui_scale"] = 1.5.into();
+    let body = json!({
+        "etag": etag(&app, EntityKey::SettingsProfile(id("family"))).await,
+        "display_name": "Family Standard",
+        "values": values,
+        "mode": "profile_only",
+    });
+    sign_in(&app, ADMIN)
+        .send("PUT", "/admin/profiles/family", body)
+        .await
+        .assert_redirect();
+    let brother = state(&app).await.settings.users[&id("brother")].clone();
+    assert_eq!(serde_json::to_value(&brother.base).unwrap(), before);
+    let commit = last_commit(&app).await;
+    assert_eq!(targets(&commit), ["settings-profile:family"]);
 }
 
 #[laravel::test(app = create)]
 async fn sync_base_keeps_the_choices_of_users(app: Application) {
     let mom = edit_profile(&app, "sync_base").await;
     assert_eq!(
-        json_of(&mom),
+        entry(&mom),
         (json!(["dark", 1.75]), json!({ "theme": "system" }))
     );
     assert!(last_commit(&app).await.contains("Target-Entity: user:mom"));
@@ -61,7 +85,7 @@ async fn sync_base_keeps_the_choices_of_users(app: Application) {
 #[laravel::test(app = create)]
 async fn force_sync_drops_the_choices_of_users(app: Application) {
     let mom = edit_profile(&app, "force_sync").await;
-    assert_eq!(json_of(&mom), (json!(["dark", 1.75]), json!({})));
+    assert_eq!(entry(&mom), (json!(["dark", 1.75]), json!({})));
 }
 
 #[laravel::test(app = create)]
@@ -146,7 +170,7 @@ async fn a_user_can_move_to_another_profile(app: Application) {
     let mom = state(&app).await.settings.users[&id("mom")].clone();
     assert_eq!(mom.profile, id("family"));
     assert_eq!(
-        json_of(&mom),
+        entry(&mom),
         (json!(["dark", 1.0]), json!({ "theme": "system" }))
     );
 }

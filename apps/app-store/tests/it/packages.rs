@@ -197,7 +197,7 @@ async fn package_names_are_checked(app: Application) {
         let path = format!("/users/stefan/packages/{name}");
         let response = admin.send("PUT", &path, json!({})).await;
         assert_eq!(response.status(), 422, "{name}");
-        assert_ne!(failure(&response)["message"], "");
+        assert_ne!(json_of(&response)["message"], "");
     }
     assert_eq!(head(&app).await, before);
 }

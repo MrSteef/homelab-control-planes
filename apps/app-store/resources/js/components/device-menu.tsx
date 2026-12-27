@@ -1,4 +1,3 @@
-import { usePage } from '@inertiajs/react';
 import { CircleAlert, CircleCheck, CircleDashed, CloudDownload, MonitorSmartphone } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useFetch } from '@/hooks/use-fetch';
 import { ago, dateTime } from '@/lib/format';
+import type { Deploy } from '@/lib/types';
 
 type Status = 'unknown' | 'syncing' | 'synced' | 'failed';
 
@@ -69,8 +69,7 @@ function DeviceList() {
 }
 
 /** Loaded when it is opened, so that it never delays a page. */
-export function DeviceMenu() {
-    const { deploy } = usePage().props;
+export function DeviceMenu({ deploy }: { deploy: Deploy | null }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger

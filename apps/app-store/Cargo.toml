@@ -10,20 +10,20 @@ publish.workspace = true
 name = "app"
 
 [dependencies]
-axum.workspace = true
 homelab-adapters.workspace = true
 homelab-auth.workspace = true
 homelab-state-core.workspace = true
-laravel = { workspace = true, features = ["reverb"] }
+homelab-web.workspace = true
+laravel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-homelab-auth = { workspace = true, features = ["test-support"] }
+axum.workspace = true
+homelab-web = { workspace = true, features = ["test-support"] }
 presence = { path = "../presence" }
-tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 
 [lints]

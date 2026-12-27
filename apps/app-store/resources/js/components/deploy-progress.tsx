@@ -1,26 +1,11 @@
-import { router, usePage } from '@inertiajs/react';
 import { toast } from '@ui-sdk/react/toast';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import type { Deploy } from '@/lib/types';
 
-/** Longer than most steps take, so this rarely runs while the WebSocket works. */
-const POLL_MS = 4000;
-
-/** `deploy` is a live prop. If no news arrives, this asks for it. */
-function usePolling(deploy: Deploy | null | undefined) {
-    useEffect(() => {
-        if (deploy?.status !== 'running') {
-            return;
-        }
-        const timer = setInterval(() => router.reload({ only: ['deploy'] }), POLL_MS);
-        return () => clearInterval(timer);
-    }, [deploy]);
-}
-
 /** Says how a deploy ended, if this page saw it running. */
-function useResult(deploy: Deploy | null | undefined) {
+function useResult(deploy: Deploy | null) {
     const wasRunning = useRef(false);
     useEffect(() => {
         if (wasRunning.current && deploy?.status === 'succeeded') {
@@ -35,9 +20,7 @@ function useResult(deploy: Deploy | null | undefined) {
 }
 
 /** A line at the bottom of the header, and in words what is happening. */
-export function DeployProgress() {
-    const { deploy } = usePage().props;
-    usePolling(deploy);
+export function DeployProgress({ deploy }: { deploy: Deploy | null }) {
     useResult(deploy);
 
     if (deploy?.status !== 'running') {

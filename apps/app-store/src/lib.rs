@@ -2,8 +2,6 @@
 //! they start from.
 
 mod app;
-mod config;
-mod error;
 mod http;
 mod routes;
 pub mod services;
