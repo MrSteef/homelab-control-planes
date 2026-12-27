@@ -7,7 +7,7 @@ use std::sync::Arc;
 use homelab_adapters::{
     CloudflareAdapter, DevSecretsAdapter, FleetHealthAdapter, HttpPresenceClient,
     MockFleetHealthAdapter, PresenceAdapter, SecretsAdapter, cloudflare,
-    config::{HealthSelector, SecretsSelector, SelectorError},
+    config::{CloudflareSelector, HealthSelector, SecretsSelector, SelectorError},
     secrets::DEV_SECRETS_FILE,
 };
 use homelab_auth::{AuthConfig, Authenticator};
@@ -87,9 +87,12 @@ pub fn register(app: &mut Registrar) {
     });
     // Built at the first request that needs it.
     app.singleton(async |app| {
+        let env = app.config().section::<Homelab>();
+        let selected = CloudflareSelector::from_lookup(|name| env.lookup(name))?;
         Ok(CloudflareSync::new(
             app.resolve::<dyn CloudflareAdapter>().await?,
             app.resolve::<StateRepo>().await?,
+            selected == CloudflareSelector::DryRun,
         ))
     });
 }

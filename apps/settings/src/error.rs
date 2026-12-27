@@ -77,11 +77,13 @@ pub fn register(errors: &mut Errors) {
         } else {
             "This would make the configuration invalid.".to_owned()
         };
-        response.with_body(Json(json!({
+        let body = json!({
             "message": message,
             "details": details,
             // Someone else saved first; the page is out of date.
             "is_conflict": is_conflict,
-        })))
+        });
+        // A new response, because Inertia still turns the original into a page.
+        (response.status(), Json(body)).into_response()
     });
 }

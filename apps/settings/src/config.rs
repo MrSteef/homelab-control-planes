@@ -1,4 +1,4 @@
-use laravel::config::{self, Env, Section, server::Server};
+use laravel::config::{self, Env, Section, app::App, server::Server};
 
 /// The variables from section 4 of `docs/SPEC.md`. The shared crates check
 /// them.
@@ -59,4 +59,12 @@ fn server(env: &Env) -> Server {
     server.host = env.require("APP_HOST");
     server.port = env.require("APP_PORT");
     server
+}
+
+#[config::section]
+fn app(env: &Env) -> App {
+    let mut app = App::from_env(env);
+    // In page titles.
+    app.name = "Settings".into();
+    app
 }

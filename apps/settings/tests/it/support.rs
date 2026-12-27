@@ -198,6 +198,7 @@ impl Client<'_> {
             .header("user-agent", "Mozilla/5.0 (X11; Linux) Firefox/140.0")
             .header("x-inertia", "true")
             .json(body)
+            .header("accept", "text/html, application/xhtml+xml")
             .await
     }
 }

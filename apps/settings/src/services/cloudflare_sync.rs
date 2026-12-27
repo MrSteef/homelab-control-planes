@@ -12,6 +12,8 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SyncStatus {
+    /// Syncs are only simulated.
+    pub is_dry_run: bool,
     pub is_running: bool,
     /// `None` until the first sync since the start of this process.
     pub last: Option<SyncResult>,
@@ -27,7 +29,6 @@ pub struct SyncResult {
     pub error: Option<String>,
 }
 
-#[derive(Default)]
 struct Progress {
     status: SyncStatus,
     /// The state changed after the running sync had read it.
@@ -42,11 +43,22 @@ pub struct CloudflareSync {
 
 impl CloudflareSync {
     #[must_use]
-    pub fn new(adapter: Arc<dyn CloudflareAdapter>, repo: Arc<StateRepo>) -> Self {
+    pub fn new(
+        adapter: Arc<dyn CloudflareAdapter>,
+        repo: Arc<StateRepo>,
+        is_dry_run: bool,
+    ) -> Self {
+        let status = SyncStatus {
+            is_dry_run,
+            ..SyncStatus::default()
+        };
         Self {
             adapter,
             repo,
-            progress: Mutex::default(),
+            progress: Mutex::new(Progress {
+                status,
+                is_outdated: false,
+            }),
         }
     }
 

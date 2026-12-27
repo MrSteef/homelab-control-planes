@@ -178,6 +178,8 @@ async fn cloudflare_can_be_previewed_and_synced(app: Application) {
         .await
         .assert_redirect();
     assert!(synced(&app).await["error"].is_null());
+    let page = admin.get("/admin/groups").await;
+    page.assert_inertia().equals("cloudflare.is_dry_run", true);
     admin
         .send("POST", "/admin/cloudflare/seats/reclaim", json!({}))
         .await

@@ -121,3 +121,17 @@ async fn only_own_host_names_are_served(app: Application) {
 async fn unknown_pages_are_404_for_signed_in_users(app: Application) {
     sign_in(&app, MOM).get("/nothing").await.assert_not_found();
 }
+
+/// TLS ends at the proxy, so without its header a redirect would go to http.
+#[laravel::test(app = create)]
+async fn redirects_stay_on_https_behind_a_proxy(app: Application) {
+    let response = app
+        .post("/admin/gc")
+        .header("host", "settings.me.com")
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "evil.example")
+        .header("cf-access-jwt-assertion", token(ADMIN))
+        .json(serde_json::json!({}))
+        .await;
+    response.assert_redirect_to("https://settings.me.com/");
+}

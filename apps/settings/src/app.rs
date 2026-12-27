@@ -22,6 +22,10 @@ pub fn configure() -> ApplicationBuilder {
             // an empty string is not `null` and a password may end in a space.
             middleware.remove::<TrimStrings>();
             middleware.remove::<ConvertEmptyStringsToNull>();
+            // cloudflared and Caddy run on the same machine. They do not
+            // overwrite `X-Forwarded-Host`, so that one is ignored.
+            middleware.trust_proxies(["127.0.0.0/8", "::1"]);
+            middleware.trust_forwarded_headers(["X-Forwarded-For", "X-Forwarded-Proto"]);
             // `authenticate` checks the host, because the allowed ones are in
             // `system.json`.
             middleware.remove::<TrustHosts>();
