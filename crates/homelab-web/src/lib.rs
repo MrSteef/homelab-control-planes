@@ -22,6 +22,6 @@ mod provider;
 pub mod testing;
 
 pub use config::Homelab;
-pub use current::{Current, saved};
+pub use current::{Current, announce, saved};
 pub use input::Body;
 pub use provider::{HomelabServiceProvider, WebApp};

@@ -157,8 +157,18 @@ impl Current {
 ///
 /// # Errors
 ///
-/// If the message cannot be stored in the session.
+/// See [`announce`].
 pub fn saved<T>(mutation: &Mutation<T>, message: &str) -> laravel::Result<Redirect> {
+    announce(mutation, message)?;
+    Ok(Redirect::back())
+}
+
+/// Shows a message about the finished change on the next page.
+///
+/// # Errors
+///
+/// If the message cannot be stored in the session.
+pub fn announce<T>(mutation: &Mutation<T>, message: &str) -> laravel::Result<()> {
     let (kind, message) = match (&mutation.commit, &mutation.push) {
         (None, _) => ("info", "Nothing changed."),
         (Some(_), PushStatus::Failed(error)) => {
@@ -171,5 +181,5 @@ pub fn saved<T>(mutation: &Mutation<T>, message: &str) -> laravel::Result<Redire
         (Some(_), PushStatus::Pushed | PushStatus::Skipped) => ("success", message),
     };
     inertia::flash("toast", json!({ "type": kind, "message": message }))?;
-    Ok(Redirect::back())
+    Ok(())
 }

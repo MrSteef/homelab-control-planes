@@ -8,11 +8,11 @@ const POLL_MS = 1500;
  * Follows a job that runs on the server. `initial` is what the page was loaded
  * with, and `url` answers with the same as JSON. Only asks while the job runs.
  */
-export function useJob<T extends { status: string }>(initial: T | null, url: string): T | null {
+export function useJob<T>(initial: T, url: string, isRunningIn: (job: T) => boolean): T {
     const [known, setKnown] = useState({ initial, job: initial });
     // The page was loaded again, so that is the latest.
     const job = known.initial === initial ? known.job : initial;
-    const isRunning = job?.status === 'running';
+    const isRunning = isRunningIn(job);
 
     useEffect(() => {
         if (!isRunning) {
@@ -26,7 +26,7 @@ export function useJob<T extends { status: string }>(initial: T | null, url: str
                 signal: controller.signal,
             });
             if (response.ok) {
-                const job = parseJson(await response.text()) as T | null;
+                const job = parseJson(await response.text()) as T;
                 if (!controller.signal.aborted) {
                     setKnown({ initial, job });
                 }

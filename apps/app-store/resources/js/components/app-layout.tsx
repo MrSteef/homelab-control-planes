@@ -17,7 +17,7 @@ const ADMIN_PAGES = [
 export function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage();
     const path = url.split('?')[0];
-    const deploy = useJob(props.deploy ?? null, '/deploy');
+    const deploy = useJob(props.deploy ?? null, '/deploy', (deploy) => deploy?.status === 'running');
     return (
         <>
             <header className="sticky top-0 z-40 border-b bg-background">

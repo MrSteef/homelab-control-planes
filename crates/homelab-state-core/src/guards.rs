@@ -74,6 +74,28 @@ pub fn delete_user(state: &mut HomelabState, user: &Id) -> Result<(), StateError
     Ok(())
 }
 
+/// Refused while any user still has an entry for the project in
+/// `ecosystem_roles`.
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing what refers to it.
+pub fn delete_project(state: &mut HomelabState, project: &Id) -> Result<(), StateError> {
+    let entity = EntityKey::Project(project.clone());
+    if !state.projects.projects.contains_key(project) {
+        return Err(StateError::NotFound(entity));
+    }
+    let users = state
+        .access
+        .users
+        .iter()
+        .filter(|(_, user)| user.ecosystem_roles.contains_key(project))
+        .map(|(id, _)| format!("user:{id}"));
+    ensure_unused(entity, users.collect())?;
+    state.projects.projects.remove(project);
+    Ok(())
+}
+
 /// Refused for the default profile and while any user is on the profile.
 ///
 /// # Errors
