@@ -461,16 +461,23 @@ impl Git {
             .collect())
     }
 
+    /// See [`crate::StateRepo::commit`].
+    pub(crate) async fn visible_commit(
+        &self,
+        viewer: &LogViewer,
+        sha: &str,
+    ) -> Result<LogEntry, StateError> {
+        let entry = self.resolve_commit(sha).await?;
+        visible_to(viewer, entry).ok_or_else(|| StateError::UnknownCommit(sha.to_owned()))
+    }
+
     /// See [`crate::StateRepo::diff`].
     pub(crate) async fn diff(
         &self,
         viewer: &LogViewer,
         sha: &str,
     ) -> Result<Vec<FileDiff>, StateError> {
-        let entry = self.resolve_commit(sha).await?;
-        let Some(LogEntry { sha, .. }) = visible_to(viewer, entry) else {
-            return Err(StateError::UnknownCommit(sha.to_owned()));
-        };
+        let sha = self.visible_commit(viewer, sha).await?.sha;
         let parent = format!("{sha}^");
         let mut diffs = Vec::new();
         for file in StateFile::ALL {

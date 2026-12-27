@@ -20,3 +20,7 @@ dev-state/
 cloudflared-dev.yml
 cert.pem
 *-tunnel.json
+
+# Laravel Rust
+/apps/settings/public/build/
+/apps/settings/storage/

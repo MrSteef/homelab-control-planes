@@ -251,6 +251,15 @@ impl StateRepo {
         self.inner.git.log(query).await
     }
 
+    /// One commit, redacted for `viewer`.
+    ///
+    /// # Errors
+    ///
+    /// Like [`StateRepo::diff`].
+    pub async fn commit(&self, viewer: &LogViewer, sha: &str) -> Result<LogEntry, StateError> {
+        self.inner.git.visible_commit(viewer, sha).await
+    }
+
     /// What one commit changed. Files without a visible change are left out.
     ///
     /// # Errors

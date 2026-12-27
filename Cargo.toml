@@ -5,6 +5,7 @@ members = [
     "crates/homelab-auth",
     "crates/homelab-adapters",
     "apps/presence",
+    "apps/settings",
 ]
 
 [workspace.package]
@@ -23,6 +24,7 @@ homelab-state-core = { path = "crates/homelab-state-core" }
 # Async runtime and web
 async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+laravel = { package = "laravel-rust", version = "0.6.0" }
 sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "macros", "runtime-tokio", "sqlite"] }
 tokio = { version = "1.55.0", default-features = false }
 
@@ -41,6 +43,7 @@ jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_
 pem = "4.0.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
 secrecy = "0.10.3"
+sha-crypt = { version = "0.6.0", features = ["getrandom"] }
 sha2 = "0.11.3"
 subtle = "2.6.1"
 
