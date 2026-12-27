@@ -230,6 +230,33 @@ pub struct PackageDeviation {
 }
 
 impl AppsUser {
+    pub fn install(&mut self, package: &PackageName) {
+        self.remove.remove(package);
+        if !self.base_packages.contains(package) {
+            self.add.insert(package.clone());
+        }
+    }
+
+    pub fn uninstall(&mut self, package: &PackageName) {
+        self.add.remove(package);
+        if self.base_packages.contains(package) {
+            self.remove.insert(package.clone());
+        }
+    }
+
+    /// Follows the profile again for this package.
+    pub fn reset(&mut self, package: &PackageName) {
+        self.add.remove(package);
+        self.remove.remove(package);
+    }
+
+    /// Starts from another set of packages. The user's own choices stay as far
+    /// as they still make a difference.
+    pub fn rebase(&mut self, base_packages: PackageSet) {
+        self.base_packages = base_packages;
+        self.normalize();
+    }
+
     /// `(base_packages ∪ add) \ remove`
     #[must_use]
     pub fn effective(&self) -> PackageSet {

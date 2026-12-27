@@ -22,5 +22,7 @@ cert.pem
 *-tunnel.json
 
 # Laravel Rust
+/apps/app-store/public/build/
+/apps/app-store/storage/
 /apps/settings/public/build/
 /apps/settings/storage/

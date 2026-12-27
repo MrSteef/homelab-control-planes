@@ -4,6 +4,7 @@ members = [
     "crates/homelab-state-core",
     "crates/homelab-auth",
     "crates/homelab-adapters",
+    "apps/app-store",
     "apps/presence",
     "apps/settings",
 ]
