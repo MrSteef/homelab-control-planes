@@ -1,7 +1,10 @@
 use homelab_state_core::{
     StateError,
     cascade::{CascadeMode, CascadeOutcome, DeviationStatus, PackageChange},
-    model::{Browser, PackageName, PackageSet, SettingKey, SettingValue, SettingsOverrides, Theme},
+    model::{
+        AppsUser, Browser, PackageName, PackageSet, SettingKey, SettingValue, SettingsOverrides,
+        Theme,
+    },
 };
 
 use crate::support::{fixture_state, id};
@@ -304,4 +307,42 @@ fn apps_force_sync_removal_also_drops_a_personal_add() {
         assert_eq!(mom.contains("gimp"), kept, "{mode:?}");
         state.validate().unwrap();
     }
+}
+
+#[test]
+fn package_choices_never_overlap() {
+    let mut state = fixture_state();
+    let mut mom = state.apps.users["mom"].clone();
+    let mut check = |user: &AppsUser, add: &[&str], remove: &[&str]| {
+        assert_eq!(
+            (&user.add, &user.remove),
+            (&packages(add), &packages(remove))
+        );
+        state.apps.users.insert(id("mom"), user.clone());
+        state.validate().unwrap();
+    };
+    let (vlc, krita) = (package("vlc"), package("krita"));
+
+    // Twice, because a second click must not change anything.
+    for _ in 0..2 {
+        mom.install(&krita);
+        mom.uninstall(&vlc);
+        check(&mom, &["gimp", "krita"], &["vlc"]);
+    }
+
+    // Choices that the new base already covers are dropped.
+    let mut rebased = mom.clone();
+    rebased.rebase(packages(&["krita", "vlc"]));
+    check(&rebased, &["gimp"], &["vlc"]);
+    rebased.rebase(packages(&["firefox"]));
+    check(&rebased, &["gimp"], &[]);
+
+    mom.install(&vlc);
+    mom.uninstall(&krita);
+    check(&mom, &["gimp"], &[]);
+
+    mom.uninstall(&vlc);
+    mom.reset(&vlc);
+    mom.reset(&package("gimp"));
+    check(&mom, &[], &[]);
 }

@@ -1,0 +1,30 @@
+[package]
+name = "app-store"
+description = "app-store.<zone>: the apps on everybody's desktop and Chromebook"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "app"
+
+[dependencies]
+axum.workspace = true
+homelab-adapters.workspace = true
+homelab-auth.workspace = true
+homelab-state-core.workspace = true
+laravel = { workspace = true, features = ["reverb"] }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+homelab-auth = { workspace = true, features = ["test-support"] }
+presence = { path = "../presence" }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+
+[lints]
+workspace = true
