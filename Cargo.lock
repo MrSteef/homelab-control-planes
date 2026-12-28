@@ -1269,6 +1269,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "homelab-e2e"
+version = "0.1.0"
+dependencies = [
+ "homelab-auth",
+ "homelab-state-core",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "homelab-state-core"
 version = "0.1.0"
 dependencies = [
