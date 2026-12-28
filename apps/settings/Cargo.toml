@@ -10,10 +10,9 @@ publish.workspace = true
 name = "app"
 
 [dependencies]
-axum.workspace = true
 homelab-adapters.workspace = true
-homelab-auth.workspace = true
 homelab-state-core.workspace = true
+homelab-web.workspace = true
 laravel.workspace = true
 secrecy.workspace = true
 serde.workspace = true
@@ -23,8 +22,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-homelab-auth = { workspace = true, features = ["test-support"] }
-tempfile.workspace = true
+homelab-web = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
 
 [lints]

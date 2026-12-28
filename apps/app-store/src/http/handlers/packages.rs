@@ -6,13 +6,14 @@ use homelab_state_core::{
     EntityKey, StateError, StateRepo,
     model::{AppsUser, PackageName},
 };
+use homelab_web::{
+    Current,
+    error::{self, invalid},
+    input::parse_id,
+};
 use laravel::prelude::*;
 
-use super::parse_id;
-use crate::{
-    error::{self, invalid},
-    http::{Current, saved},
-};
+use crate::http::saved;
 
 fn parse_package(value: &str) -> laravel::Result<PackageName> {
     PackageName::new(value).map_err(|e| invalid(e.to_string()))
@@ -62,7 +63,7 @@ pub async fn install(
         let found = catalog
             .get(&package)
             .await
-            .map_err(|e| error::adapter(&e))?;
+            .map_err(|e| super::catalog_error(&e))?;
         found.is_some()
     };
     let summary = format!("Install {package}");

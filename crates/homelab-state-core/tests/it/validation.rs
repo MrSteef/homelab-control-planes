@@ -583,6 +583,10 @@ fn deletion_guards() {
         blockers(guards::delete_apps_profile(&mut state, &id("developer"))),
         ["user:stefan"]
     );
+    assert_eq!(
+        blockers(guards::delete_project(&mut state, &id("home-dashboard"))),
+        ["user:mom", "user:stefan"]
+    );
     assert!(matches!(
         guards::delete_user(&mut state, &id("ghost")),
         Err(StateError::NotFound(_))
@@ -599,6 +603,7 @@ fn deletion_guards() {
     // Unreferenced entities can go.
     let mut state = fixture_state();
     guards::delete_user(&mut state, &id("grandpa")).unwrap();
+    guards::delete_project(&mut state, &id("mail-guard")).unwrap();
     state.validate().unwrap();
 }
 

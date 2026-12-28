@@ -4,17 +4,17 @@ use homelab_state_core::{
     EntityKey, StateError, StateRepo, guards,
     model::{Group, Id},
 };
+use homelab_web::{
+    Body, Current,
+    cloudflare::saved_and_synced,
+    error::{self, invalid},
+    input::{Deletion, name, parse_id},
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
 use serde::{Deserialize, Serialize};
-
-use super::{Deletion, name, parse_id};
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved_and_synced},
-};
 
 #[derive(Serialize)]
 struct GroupRow<'a> {
@@ -61,7 +61,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let id = Id::new(input.id).map_err(|e| invalid(e.to_string()))?;
     let mut group = input.group;
-    group.display_name = name(&group.display_name).map_err(error::state)?;
+    group.display_name = name(&group.display_name)?;
     let summary = format!("Add group {}", group.display_name);
     let meta = current.meta(vec![EntityKey::Group(id.clone())], summary);
     let mutation = repo
@@ -96,7 +96,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let id = parse_id(&group)?;
     let mut new = input.group;
-    new.display_name = name(&new.display_name).map_err(error::state)?;
+    new.display_name = name(&new.display_name)?;
     let summary = format!("Edit group {}", new.display_name);
     let entity = EntityKey::Group(id.clone());
     let mutation = current

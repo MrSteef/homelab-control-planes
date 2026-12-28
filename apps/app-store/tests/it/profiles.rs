@@ -34,15 +34,6 @@ async fn edit_family(app: &Application, packages: &[&str], mode: &str) -> String
     last_commit(app).await
 }
 
-fn targets(commit: &str) -> Vec<&str> {
-    let mut targets: Vec<_> = commit
-        .lines()
-        .filter_map(|line| line.strip_prefix("Target-Entity: "))
-        .collect();
-    targets.sort_unstable();
-    targets
-}
-
 // Mom has an entry on `family` with GIMP added. Brother has no entry, so he
 // follows `family` because it is the default. Grandpa does as well, but is
 // disabled.
@@ -178,7 +169,7 @@ async fn an_outdated_profile_is_a_conflict(app: Application) {
     first.assert_redirect();
     let second = admin.send("PUT", path, edit("Nobody")).await;
     second.assert_status(409);
-    assert_eq!(failure(&second)["is_conflict"], true);
+    assert_eq!(json_of(&second)["is_conflict"], true);
     let profiles = state(&app).await.apps.profiles;
     assert_eq!(profiles[&id("family")].display_name, "Everyone");
 }
@@ -235,7 +226,7 @@ async fn a_profile_in_use_cannot_be_deleted(app: Application) {
         let path = format!("/admin/profiles/{profile}");
         let response = admin.send("DELETE", &path, body).await;
         response.assert_status(422);
-        let message = failure(&response)["message"].to_string();
+        let message = json_of(&response)["message"].to_string();
         assert!(message.contains(user), "{message}");
     }
     assert_eq!(state(&app).await.apps.profiles.len(), 2);

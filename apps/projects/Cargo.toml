@@ -1,0 +1,28 @@
+[package]
+name = "projects"
+description = "projects.<zone>: everybody's own apps and websites"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "app"
+
+[dependencies]
+homelab-adapters.workspace = true
+homelab-auth.workspace = true
+homelab-state-core.workspace = true
+homelab-web.workspace = true
+laravel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+homelab-web = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[lints]
+workspace = true

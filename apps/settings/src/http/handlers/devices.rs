@@ -1,10 +1,9 @@
 //! The device menu in the header.
 
 use homelab_adapters::{FleetHealthAdapter, PresenceAdapter};
+use homelab_web::Current;
 use laravel::prelude::*;
 use serde_json::{Value, json};
-
-use crate::http::Current;
 
 /// Always the caller's own devices, for admins as well.
 pub async fn show(

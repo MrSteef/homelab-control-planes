@@ -8,17 +8,18 @@ use homelab_state_core::{
     model::{Features, Id, NasAccess, ProjectKind, User, UserRole},
     orphans,
 };
+use homelab_web::{
+    Body, Current,
+    cloudflare::saved_and_synced,
+    error::{self, invalid},
+    input::{Deletion, checked_name, parse_id},
+    saved,
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
 use serde::{Deserialize, Serialize};
-
-use super::{Deletion, name, parse_id};
-use crate::{
-    error::{self, invalid},
-    http::{Body, Current, saved, saved_and_synced},
-};
 
 #[derive(Serialize)]
 struct UserRow<'a> {
@@ -83,7 +84,7 @@ pub struct UserForm {
 impl UserForm {
     fn into_user(self) -> Result<User, StateError> {
         Ok(User {
-            display_name: name(&self.display_name)?,
+            display_name: checked_name(&self.display_name)?,
             email: self.email.trim().to_lowercase(),
             role: self.role,
             enabled: self.enabled,

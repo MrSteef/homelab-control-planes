@@ -2,15 +2,16 @@
 
 use homelab_adapters::{PackageCatalogAdapter, catalog::CatalogPackage};
 use homelab_state_core::model::PackageName;
+use homelab_web::{
+    Current, error,
+    input::{parse_id, user_options},
+};
 use laravel::{
     inertia::{self, Page, props},
     prelude::*,
 };
 use serde::Serialize;
 use serde_json::json;
-
-use super::{UserOption, parse_id};
-use crate::{error, http::Current};
 
 const MAX_RESULTS: usize = 100;
 
@@ -39,7 +40,10 @@ pub async fn index(
     let entry = state.apps.resolve_user(&id).map_err(error::state)?;
     let profile = state.apps.profiles.get(&entry.profile);
 
-    let shelf = catalog.curated().await.map_err(|e| error::adapter(&e))?;
+    let shelf = catalog
+        .curated()
+        .await
+        .map_err(|e| super::catalog_error(&e))?;
     let mut others = Vec::new();
     for attr in entry.base_packages.union(&entry.add) {
         if shelf.iter().any(|package| package.attr == *attr) {
@@ -47,7 +51,10 @@ pub async fn index(
         }
         others.push(OtherPackage {
             attr: attr.clone(),
-            details: catalog.get(attr).await.map_err(|e| error::adapter(&e))?,
+            details: catalog
+                .get(attr)
+                .await
+                .map_err(|e| super::catalog_error(&e))?,
         });
     }
 
@@ -64,16 +71,7 @@ pub async fn index(
             shelf,
             others,
             if current.user.is_admin() {
-                users => state
-                    .access
-                    .users
-                    .iter()
-                    .map(|(id, user)| UserOption {
-                        id,
-                        display_name: &user.display_name,
-                        enabled: user.enabled,
-                    })
-                    .collect::<Vec<_>>(),
+                users => user_options(state),
             }
         },
     ))
@@ -92,5 +90,5 @@ pub async fn search(
 ) -> laravel::Result<Json<Vec<CatalogPackage>>> {
     let query = query.q.as_deref().unwrap_or_default();
     let found = catalog.search(query, MAX_RESULTS).await;
-    found.map(Json).map_err(|e| error::adapter(&e))
+    found.map(Json).map_err(|e| super::catalog_error(&e))
 }

@@ -1,14 +1,7 @@
-use laravel::{broadcast::Channels, prelude::*};
+use homelab_web::middleware::require_admin;
+use laravel::prelude::*;
 
-use crate::{
-    http::{
-        Current,
-        handlers::{catalog, devices, packages, profiles},
-        may_enter,
-        middleware::require_admin,
-    },
-    services::DeployUpdated,
-};
+use crate::http::handlers::{catalog, deploy, devices, packages, profiles};
 
 /// Everything is in the `web` group, which starts with `authenticate` and ends
 /// with `require_desktop`.
@@ -16,6 +9,7 @@ pub fn web(route: &mut Router) {
     route.get("/", catalog::index);
     route.get("/search", catalog::search);
     route.get("/devices", devices::show);
+    route.get("/deploy", deploy::show);
 
     route.prefix("/users/{user}").group(|route| {
         route.put("/packages/{package}", packages::install);
@@ -42,11 +36,4 @@ fn admin(route: &mut Router) {
     route.put("/default-profile", profiles::set_default);
     route.post("/profiles/{profile}/users/{user}", profiles::assign);
     route.post("/profiles/{profile}/users/{user}/sync", profiles::sync);
-}
-
-/// `POST /broadcasting/auth` is in the `web` group as well.
-pub fn channels(channel: &mut Channels) {
-    channel.private(DeployUpdated::CHANNEL, async |current: Current| {
-        may_enter(&current.user)
-    });
 }

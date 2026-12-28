@@ -4,8 +4,10 @@ members = [
     "crates/homelab-state-core",
     "crates/homelab-auth",
     "crates/homelab-adapters",
+    "crates/homelab-web",
     "apps/app-store",
     "apps/presence",
+    "apps/projects",
     "apps/settings",
 ]
 
@@ -21,6 +23,7 @@ publish = false
 homelab-adapters = { path = "crates/homelab-adapters" }
 homelab-auth = { path = "crates/homelab-auth" }
 homelab-state-core = { path = "crates/homelab-state-core" }
+homelab-web = { path = "crates/homelab-web" }
 
 # Async runtime and web
 async-trait = "0.1.92"

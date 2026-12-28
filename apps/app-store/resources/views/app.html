@@ -4,10 +4,6 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-        {% if websocket.key %}
-        <meta name="websocket-key" content="{{ websocket.key }}" data-url="{{ websocket.url or "" }}">
-        {% endif %}
         <script>
             // Before the first paint: follow the light or dark mode of the device.
             const dark = matchMedia('(prefers-color-scheme: dark)');

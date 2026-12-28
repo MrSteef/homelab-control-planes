@@ -26,3 +26,5 @@ cert.pem
 /apps/app-store/storage/
 /apps/settings/public/build/
 /apps/settings/storage/
+/apps/projects/public/build/
+/apps/projects/storage/

@@ -17,12 +17,11 @@ const ADMIN_ENDPOINTS: [(&str, &str); 8] = [
 ];
 
 /// Everything else that changes something, for Brother himself.
-const OWN_CHANGES: [(&str, &str); 5] = [
+const OWN_CHANGES: [(&str, &str); 4] = [
     ("PUT", "/users/brother/packages/gimp"),
     ("DELETE", "/users/brother/packages/vlc"),
     ("POST", "/users/brother/packages/vlc/reset"),
     ("POST", "/users/brother/reset"),
-    ("POST", "/broadcasting/auth"),
 ];
 
 #[laravel::test(app = create)]
@@ -54,16 +53,19 @@ fn the_lists_of_endpoints_are_complete() {
         count(admin, &["get", "post", "put", "delete"]),
         ADMIN_ENDPOINTS.len()
     );
-    // The framework adds `/broadcasting/auth`.
-    assert_eq!(
-        count(own, &["post", "put", "delete"]) + 1,
-        OWN_CHANGES.len()
-    );
+    assert_eq!(count(own, &["post", "put", "delete"]), OWN_CHANGES.len());
 }
 
 #[laravel::test(app = create)]
 async fn nothing_is_served_without_a_valid_token(app: Application) {
-    for path in ["/", "/search", "/devices", "/admin/profiles", "/nothing"] {
+    for path in [
+        "/",
+        "/search",
+        "/devices",
+        "/deploy",
+        "/admin/profiles",
+        "/nothing",
+    ] {
         app.get(path).await.assert_status(401);
         app.get(path)
             .header("cf-access-jwt-assertion", "eyJhbGciOiJub25lIn0.e30.")
@@ -77,11 +79,6 @@ async fn nothing_is_served_without_a_valid_token(app: Application) {
             .await
             .assert_status(401);
     }
-    let body = json!({ "socket_id": "1.1", "channel_name": "private-deploys" });
-    app.post("/broadcasting/auth")
-        .json(body)
-        .await
-        .assert_status(401);
 }
 
 #[laravel::test(app = create)]
@@ -116,13 +113,8 @@ async fn without_a_desktop_pages_explain_it_and_changes_are_refused(app: Applica
         assert_eq!(page["props"]["user"]["display_name"], "Brother");
         assert_eq!(page["props"]["deploy"], Value::Null);
     }
-    for path in ["/search", "/devices"] {
-        let response = app
-            .get(path)
-            .header("cf-access-jwt-assertion", token(BROTHER))
-            .header("accept", "application/json")
-            .await;
-        response.assert_status(403);
+    for path in ["/search", "/devices", "/deploy"] {
+        brother.get_json(path).await.assert_status(403);
     }
     for (method, path) in OWN_CHANGES.into_iter().chain(ADMIN_ENDPOINTS) {
         if method != "GET" {
