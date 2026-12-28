@@ -1,5 +1,5 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    app::configure().run()
+    projects::configure().run()
 }

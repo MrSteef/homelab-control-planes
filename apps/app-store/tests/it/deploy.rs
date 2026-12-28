@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use app::services::{DeployStatus, Deployments};
+use app_store::services::{DeployStatus, Deployments};
 use homelab_adapters::{DeployAdapter, progress::JobStatus};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
