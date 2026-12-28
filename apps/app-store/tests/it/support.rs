@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 pub fn create() -> Application {
     let app = homelab_web::testing::create(
-        app::configure(),
+        app_store::configure(),
         env!("CARGO_MANIFEST_DIR"),
         "https://app-store.family.com",
         &[("ADAPTER_CATALOG", "static"), ("ADAPTER_DEPLOY", "mock")],

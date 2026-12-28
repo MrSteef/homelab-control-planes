@@ -556,6 +556,31 @@ fn project_constraints() {
 }
 
 #[test]
+fn owners_of_projects_cannot_be_disabled() {
+    let mut state = fixture_state();
+    let original = state.clone();
+    match guards::disable_user(&mut state, &id("mom")) {
+        Err(StateError::InUse { referenced_by, .. }) => assert_eq!(
+            referenced_by,
+            ["project:family-recipes", "project:moms-garden-blog"]
+        ),
+        other => panic!("expected InUse, got {other:?}"),
+    }
+    assert!(matches!(
+        guards::disable_user(&mut state, &id("ghost")),
+        Err(StateError::NotFound(_))
+    ));
+    assert_eq!(state, original);
+
+    for project in state.projects.projects.values_mut() {
+        project.owner = id("stefan");
+    }
+    guards::disable_user(&mut state, &id("mom")).unwrap();
+    assert!(!state.access.users[&id("mom")].enabled);
+    state.validate().unwrap();
+}
+
+#[test]
 fn deletion_guards() {
     #[track_caller]
     fn blockers(result: Result<(), StateError>) -> Vec<String> {

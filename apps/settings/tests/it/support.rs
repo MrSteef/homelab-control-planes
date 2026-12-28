@@ -3,7 +3,7 @@ use laravel::testing::prelude::*;
 
 pub fn create() -> Application {
     homelab_web::testing::create(
-        app::configure(),
+        settings::configure(),
         env!("CARGO_MANIFEST_DIR"),
         "https://settings.family.com",
         &[

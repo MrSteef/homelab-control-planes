@@ -6,9 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[lib]
-name = "app"
-
 [dependencies]
 homelab-adapters.workspace = true
 homelab-auth.workspace = true

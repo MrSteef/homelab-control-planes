@@ -1,0 +1,23 @@
+[package]
+name = "homelab-e2e"
+description = "Runs the four real binaries together on one state repository"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autobins = false
+
+[[test]]
+name = "e2e"
+path = "src/main.rs"
+
+[dev-dependencies]
+homelab-auth = { workspace = true, features = ["test-support"] }
+homelab-state-core.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

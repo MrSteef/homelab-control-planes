@@ -28,7 +28,7 @@ pub const STATS: &str = "game-stats";
 
 pub fn create() -> Application {
     let app = homelab_web::testing::create(
-        app::configure(),
+        projects::configure(),
         env!("CARGO_MANIFEST_DIR"),
         "https://projects.family.com",
         &[

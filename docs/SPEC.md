@@ -104,7 +104,12 @@ Define async traits selectable via env vars (`ADAPTER_CLOUDFLARE=live|dry_run`, 
 3. **`DeployAdapter`:** Triggers rebuild/sync (`comin fetch` + device pings in NixOS; 3-second staged mock progress stream in dev) and returns per-device sync state (`synced_commit_sha`, `status`).
 4. **`SecretsAdapter`:** Writes user-scoped secrets (`users.<id>.inboxes.<inbox_id>`, `users.<id>.chromebook_password_hash`) and admin system keys. Dev implementation stores masked entries in a gitignored `.dev-secrets.json`.
 5. **`FleetHealthAdapter`:** Returns ZFS pool/SMART health, latest vault PGP `.zip` backup age (warning when older than `vault_zip_max_age_days`), `/nix/store` size + GC trigger, and `comin` deployment status.
-6. **`ProjectProvisionerAdapter`:** Handles Forgejo/GitHub mirror sync, WordPress staging/prod jobs (`copy_prod_to_staging`, `promote_staging_to_prod`, `rollback_prod`), and snapshot listing.
+6. **`ProjectProvisionerAdapter`:** Runs the projects on the server. Long-running methods return a progress stream.
+* `provision(id, project)`: Makes the repositories and environments on the server match the saved project. Called after a project was added or changed; safe to repeat.
+* `status(id)`: Returns when the repositories were last in sync (`mirror_synced_at`) and, per enabled environment, what is deployed (`commit_sha`, which is empty for WordPress, and `deployed_at`). Empty until something was provisioned.
+* `sync_mirror(id, repo)`: Forgejo/GitHub mirror sync.
+* `run_wordpress_job(id, job)`: WordPress staging/prod jobs (`copy_prod_to_staging`, `promote_staging_to_prod`, `rollback_prod`).
+* `list_snapshots(id)`: The snapshots available for rollback, newest first.
 
 ---
 
@@ -173,16 +178,35 @@ Define async traits selectable via env vars (`ADAPTER_CLOUDFLARE=live|dry_run`, 
 
 ## 4. Configuration Contract (Environment Variables)
 
-Every binary reads configuration strictly from environment variables so desktop dev and NixOS containers use the exact same binary:
+Every binary reads configuration strictly from environment variables so desktop dev and NixOS containers use the exact same binary. A binary that misses a required variable, or gets an invalid value, names it and refuses to start. An empty value counts as missing.
 
-* `STATE_REPO_PATH`: Path to `homelab-state` Git clone.
-* `GIT_AUTO_PUSH`: `false` (desktop dev) | `true` (NixOS).
-* `APP_PORT`, `APP_HOST`: Bind address (e.g., `127.0.0.1:3000`).
-* `CF_ACCESS_AUD`: Cloudflare Access Application Audience tag for this app.
-* `OIDC_CLIENT_ID`: Pocket ID client ID for this app; the required `aud` of every Pocket ID token.
-* `PRESENCE_API_URL`, `PRESENCE_API_SECRET`: Internal URL and shared token for `apps/presence`.
-* `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: Required when `ADAPTER_CLOUDFLARE=live`.
-* `ADAPTER_*`: Feature-by-feature adapter selectors (`live`/`dry_run`/`mock`/`nixos`/`dev`/`sops`).
+| Variable | Used by | Required | Meaning |
+| --- | --- | --- | --- |
+| `STATE_REPO_PATH` | all | yes | Path to the `homelab-state` Git clone. |
+| `GIT_AUTO_PUSH` | all | no (`false`) | `false` (desktop dev) or `true` (NixOS): push after every commit. `presence` never commits. |
+| `APP_HOST`, `APP_PORT` | all | yes | Bind address (e.g., `127.0.0.1` and `3000`). |
+| `PRESENCE_API_SECRET` | all | yes | Shared secret between `presence` and the web apps. |
+| `RUST_LOG` | all | no (`info`) | Log filter. Logs go to stdout or stderr. |
+| `PRESENCE_DATABASE_PATH` | `presence` | yes | SQLite file, created if it does not exist. |
+| `PRESENCE_API_URL` | web apps | yes | Internal URL of `presence`. |
+| `APP_BASE_PATH` | web apps | no (`.`) | Directory with the app's `resources/views` and built `public`. May be read-only. |
+| `APP_KEY` | web apps | yes | Encrypts the session cookie: `base64:` and 32 random bytes. Keep it the same across restarts. |
+| `APP_URL` | web apps | no (`http://localhost`) | Public address. The app's domains in `system.json` are accepted as well. |
+| `APP_ENV` | web apps | no (`production`) | `production` (NixOS) or `local`. |
+| `APP_DEBUG` | web apps | no (`false`) | Shows the details of server errors in the browser. Never `true` on NixOS. |
+| `CF_ACCESS_AUD` | web apps | yes | Cloudflare Access Application Audience tag for this app. |
+| `OIDC_CLIENT_ID` | web apps | yes | Pocket ID client ID for this app; the required `aud` of every Pocket ID token. |
+| `ADAPTER_CLOUDFLARE` | `settings`, `projects` | yes | `live` or `dry_run`. |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `settings`, `projects` | with `live` | API access for the live adapter. |
+| `CF_ACCESS_ALLOWED_IDPS` | `settings`, `projects` | no | Comma-separated identity provider IDs that Access applications offer. Must be the same in both apps. Without it, what is set at Cloudflare stays. |
+| `ADAPTER_HEALTH` | `settings` | yes | `mock` or `nixos`. |
+| `ADAPTER_SECRETS` | `settings` | yes | `dev` or `sops`. |
+| `ADAPTER_CATALOG` | `app-store` | yes | `static` or `nixpkgs`. |
+| `ADAPTER_DEPLOY` | `app-store` | yes | `mock` or `nixos`. |
+| `ADAPTER_PROJECTS` | `projects` | yes | `mock` or `nixos`. |
+| `DEV_TEST_JWKS_PATH` | web apps, debug builds only | no | See Section 2.2. Release builds do not contain it. |
+
+There are no default adapters. `nixos`, `sops` and `nixpkgs` are reserved: a binary refuses to start with them until they are implemented together with `homelab-core`.
 
 ---
 

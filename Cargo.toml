@@ -9,6 +9,7 @@ members = [
     "apps/presence",
     "apps/projects",
     "apps/settings",
+    "tests/e2e",
 ]
 
 [workspace.package]

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{io, sync::Arc};
 
 use homelab_adapters::{HttpPresenceClient, PresenceAdapter};
 use homelab_auth::{AuthConfig, Authenticator};
@@ -6,6 +6,7 @@ use homelab_state_core::{AppInfo, StateRepo, StateRepoConfig, model::CoreService
 use laravel::{
     config::{Config, Env},
     container::{Container, Registrar},
+    crypt::Encrypter,
     foundation::ServiceProvider,
     http::middleware::{ConvertEmptyStringsToNull, TrimStrings, TrustHosts},
 };
@@ -63,6 +64,9 @@ impl ServiceProvider for HomelabServiceProvider {
     /// Builds the services, so that a missing or wrong variable stops the start
     /// instead of failing the first request.
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        // Without this, every page would fail on its session cookie.
+        Encrypter::from_config(&app.config().app)
+            .map_err(|error| io::Error::other(format!("APP_KEY: {error}")))?;
         app.resolve::<Authenticator>().await?;
         app.resolve::<dyn PresenceAdapter>().await?;
         Ok(())
