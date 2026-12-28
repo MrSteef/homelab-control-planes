@@ -1,4 +1,5 @@
-//! Deletions that must be refused while something still refers to the entity.
+//! Deletions, and turning a user off, that must be refused while something
+//! still refers to the entity.
 
 use crate::{entity::EntityKey, error::StateError, model::Id, state::HomelabState};
 
@@ -71,6 +72,26 @@ pub fn delete_user(state: &mut HomelabState, user: &Id) -> Result<(), StateError
     });
     ensure_unused(entity, projects.collect())?;
     state.access.users.remove(user);
+    Ok(())
+}
+
+/// Refused while the user owns a project, which would be left without anyone
+/// who can sign in and look after it.
+///
+/// This guards the action only. A file in which a disabled user owns a project
+/// is valid: `docs/SCHEMAS.md` does not forbid it.
+///
+/// # Errors
+///
+/// [`StateError::NotFound`], or [`StateError::InUse`] listing the projects.
+pub fn disable_user(state: &mut HomelabState, user: &Id) -> Result<(), StateError> {
+    let entity = EntityKey::User(user.clone());
+    let owned = projects_where(state, |project| project.owner == *user).collect();
+    let Some(found) = state.access.users.get_mut(user) else {
+        return Err(StateError::NotFound(entity));
+    };
+    ensure_unused(entity, owned)?;
+    found.enabled = false;
     Ok(())
 }
 

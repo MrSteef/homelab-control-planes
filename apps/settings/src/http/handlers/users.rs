@@ -159,12 +159,16 @@ pub async fn update(
             input.etag,
             summary,
             move |state, meta| {
+                let was_enabled = state.access.users.get(&id).is_some_and(|u| u.enabled);
+                if was_enabled && !new.enabled {
+                    guards::disable_user(state, &id)?;
+                }
                 let user = state
                     .access
                     .users
                     .get_mut(&id)
                     .ok_or(StateError::NotFound(entity))?;
-                if user.enabled != new.enabled {
+                if was_enabled != new.enabled {
                     let verb = if new.enabled { "Enable" } else { "Disable" };
                     meta.summary = format!("{verb} user {}", new.display_name);
                 }

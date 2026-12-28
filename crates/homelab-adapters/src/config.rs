@@ -18,7 +18,7 @@ pub enum SelectorError {
         value: String,
         expected: &'static str,
     },
-    /// The NixOS parts arrive in a later milestone.
+    /// The NixOS parts arrive together with `homelab-core`.
     #[error("{variable}={value} is not available in this version yet (use {instead})")]
     Unavailable {
         variable: &'static str,

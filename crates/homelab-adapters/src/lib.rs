@@ -1,8 +1,8 @@
 //! Everything outside the state repository that a control plane talks to.
 //!
 //! Each external system sits behind an async trait, chosen by an `ADAPTER_*`
-//! environment variable (see [`config`]). The live NixOS implementations follow in
-//! a later milestone; the others are here.
+//! environment variable (see [`config`]). The live NixOS implementations follow
+//! once `homelab-core` exists; the others are here.
 
 pub mod catalog;
 pub mod cloudflare;

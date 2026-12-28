@@ -59,7 +59,7 @@ impl StateRepoConfig {
             .filter(|path| !path.is_empty())
             .ok_or(ConfigError::Missing("STATE_REPO_PATH"))?;
         let auto_push = match lookup("GIT_AUTO_PUSH").as_deref() {
-            None | Some("false") => false,
+            None | Some("" | "false") => false,
             Some("true") => true,
             Some(value) => {
                 return Err(ConfigError::NotABoolean {
